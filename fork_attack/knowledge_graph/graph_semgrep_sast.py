@@ -1,11 +1,18 @@
+"""Loads the Semgrep Code (SAST) findings into the CKG (semgrep_sast_rules and their edges).
+
+Reads data/<date>/semgrep_sast_findings.json and keeps the unresolved findings
+in .py files, from the study's scan window (August 14 to 16, 2026), whose file
+still exists in the fork (has_provenance). Links each rule to the commit where
+it fired and to its CWEs, and records "semgrep sast" in each CWE's `sources`.
+dry_run_counts() prints the counts without writing to the graph.
+"""
 import logging
 import json
 import re
 import urllib.parse
 
 from fork_attack.knowledge_graph.fork_attack_graph import ForkAttackGraph
-from fork_attack.settings import OWNER
-from fork_attack.utils import upsert_edge, canonical_repo_name, is_known_repo, extraction_date, has_provenance, add_source
+from fork_attack.utils import upsert_edge, canonical_repo_name, is_known_repo, extraction_date, has_provenance, add_source, repo_short_name
 
 logger = logging.getLogger(__name__)
 
@@ -85,7 +92,7 @@ def filter_findings(findings):
             continue
 
         repo_info = item.get("repository", {})
-        repo_name_raw = repo_info.get("name", "").replace(f"{OWNER}/", "")
+        repo_name_raw = repo_short_name(repo_info.get("name", ""))
         if not is_known_repo(repo_name_raw):
             skipped["unknown_repo"] += 1
             continue
@@ -123,7 +130,7 @@ def dry_run_counts():
     new_repo_commit_edges, new_rule_commit_edges, new_cwe_commit_edges, new_rule_cwe_edges = set(), set(), set(), set()
 
     for item in kept:
-        repo_name_raw = item.get("repository", {}).get("name", "").replace(f"{OWNER}/", "")
+        repo_name_raw = repo_short_name(item.get("repository", {}).get("name", ""))
         repo_name = canonical_repo_name(repo_name_raw)
         commit_sha = extract_commit_sha(item.get("line_of_code_url"))
 
@@ -193,7 +200,7 @@ def load_semgrep_sast_data():
     for item in kept:
         try:
             repo_info = item.get("repository", {})
-            repo_name_raw = repo_info.get("name", "").replace(f"{OWNER}/", "")
+            repo_name_raw = repo_short_name(repo_info.get("name", ""))
             loc = item.get("location", {})
             loc_path = loc.get("file_path")
             repo_name = canonical_repo_name(repo_name_raw)

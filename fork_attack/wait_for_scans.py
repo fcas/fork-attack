@@ -1,23 +1,22 @@
-"""
-Polls CodeQL, Dependabot, and Semgrep run status across every fork in
-settings.repositories until all three have completed, retrying failures
-in place. Meant to run between trigger_scans.py and the data-extraction
-step: extraction must only start once every run's final state is known,
-so that alerts reflect the fresh scan rather than a stale pre-trigger
-snapshot.
+"""Waits until the CodeQL, Dependabot, and Semgrep runs of every fork have completed.
+
+Polls the runs of every fork in settings.repositories, retrying failures in
+place. It runs between trigger_scans.py and the extraction, which must start
+only once every run has reached its final state, so that the alerts reflect
+the fresh scan rather than a snapshot from before the trigger.
 
 Completion policy:
-  - CodeQL and Dependabot must reach status=completed, conclusion=success.
-    A completed-but-failed run is retried (CodeQL: empty commit push;
-    Dependabot: workflow_dispatch on "dependabot-updates") up to
-    MAX_RETRIES times, then left flagged for manual attention -- some
-    failures (e.g. a bug in GitHub's own Dependabot updater image) are
-    not fixable by retriggering.
-  - Semgrep only needs to reach status=completed; its conclusion is
-    reported but does not block completion.
+    - CodeQL and Dependabot must reach status=completed and
+      conclusion=success. A run that completed with a failure is retried
+      (CodeQL: an empty commit; Dependabot: workflow_dispatch on
+      "dependabot-updates") up to MAX_RETRIES times and then flagged for
+      manual attention, since some failures (e.g., a bug in GitHub's own
+      Dependabot updater image) are not fixed by a new trigger.
+    - Semgrep only needs to reach status=completed; its conclusion is
+      reported but does not block completion.
 
 Usage:
-    poetry run python3 -m fork_attack.wait_for_scans
+    python -m fork_attack.wait_for_scans
 """
 import csv
 import logging

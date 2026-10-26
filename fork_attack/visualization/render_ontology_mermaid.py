@@ -1,15 +1,14 @@
-"""Renders the CKG entity-relationship ontology diagram (13 node classes, 26
-relation types) as a Mermaid classDiagram, and exports PNG/SVG via
-mermaid-cli (mmdc, run through `npx` -- no global install required).
+"""Renders the CKG ontology as a Mermaid class diagram and exports it to PNG and SVG.
 
-This is a static description of the schema (field lists, edge labels), not
-derived live from the graph -- update NODES/EDGES below if the schema itself
-changes (a new collection or edge type).
+The diagram (13 node classes, 26 relation types) is exported with mermaid-cli
+(mmdc, run through `npx`, with no global install). It is a static description
+of the schema (field lists and edge labels), not read from the graph: update
+NODES/EDGES below when the schema changes (a new collection or edge type).
 
 Usage:
-    cd fork-attack && .venv/bin/python3 \
-        -m fork_attack.visualization.render_ontology_mermaid [output_base]
-    # writes <output_base>.png and <output_base>.svg (requires `npx`/Node.js)
+    python -m fork_attack.visualization.render_ontology_mermaid [output_base]
+
+Writes <output_base>.png and <output_base>.svg (requires Node.js for `npx`).
 """
 import subprocess
 import sys

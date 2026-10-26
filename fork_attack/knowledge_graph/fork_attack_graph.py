@@ -1,7 +1,30 @@
+"""Connection to the study's ArangoDB database and declaration of the CKG schema.
+
+ForkAttackGraph, a singleton, connects to ARANGO_HOST with ARANGO_USERNAME and
+ARANGO_PASSWORD and creates, when missing, the database, the named graph, and
+every vertex and edge collection the loaders use, with the source and target
+collections of each edge. drop_database() deletes the database so that a load
+starts from an empty graph (load.py --fresh).
+"""
 import os
 
 from arango import ArangoClient
 from fork_attack.singleton import Singleton
+
+ARANGO_HOST = os.getenv("ARANGO_HOST", "http://localhost:8529")
+DB_NAME = "fork-attack-2026"
+
+
+def drop_database():
+    """Drops the study's database so a load starts from an empty graph. The
+    loaders only upsert, so without this, nodes and edges left by an earlier
+    load (e.g. commits from a previous fork state) would survive a rebuild
+    and inflate its counts."""
+    sys_db = ArangoClient(hosts=ARANGO_HOST).db(
+        "_system", username=os.getenv("ARANGO_USERNAME"), password=os.getenv("ARANGO_PASSWORD")
+    )
+    if sys_db.has_database(DB_NAME):
+        sys_db.delete_database(DB_NAME)
 
 
 class ForkAttackGraph(metaclass=Singleton):
@@ -51,14 +74,12 @@ class ForkAttackGraph(metaclass=Singleton):
     ]
 
     def __init__(self):
-        self.client = ArangoClient(
-            hosts="http://localhost:8529"
-        )
+        self.client = ArangoClient(hosts=ARANGO_HOST)
         self.sys_db = self.client.db(
             "_system", username=os.getenv("ARANGO_USERNAME"),
             password=os.getenv("ARANGO_PASSWORD")
         )
-        self.db_name = "fork-attack-2026"
+        self.db_name = DB_NAME
         self.graph_name = "cwe_cve_cpe"
 
         self.create_db()

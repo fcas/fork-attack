@@ -1,9 +1,19 @@
+"""Loads the CWE hierarchy into the CKG (cwes and the cwe_<level> edges).
+
+Reads cwe_definitions_lib.csv and cve_definitions_lib.csv (time_machine.py) and,
+for each relation scraped from MITRE, creates the related CWE with its
+abstraction level and an edge in that level's collection (cwe_pillars,
+cwe_categories, cwe_classes, cwe_bases, cwe_variants, cwe_views,
+cwe_composites, cwe_chains). backfill_orphan_types() then assigns a type to any
+CWE left without one, from the scraped "Self" rows, from the frozen
+cwe_type_overrides.csv, or, as a last resort, from cwe.mitre.org.
+"""
 import logging
+import os
 
 import pandas as pd
 from fork_attack.knowledge_graph.fork_attack_graph import ForkAttackGraph
-from fork_attack.time_machine import cwe_definitions
-from fork_attack.utils import upsert_edge, normalize_tag, row_to_json, extraction_date
+from fork_attack.utils import extraction_date
 
 logger = logging.getLogger(__name__)
 
@@ -101,8 +111,21 @@ def backfill_orphan_types():
             continue
         still_missing.append(key)
 
+    # CWEs first surfaced by a loader that runs after the hierarchy expansion
+    # (semgrep, capec, attack) have no "Self" row in the snapshot above; their
+    # type is frozen in cwe_type_overrides.csv (taken from the same MITRE
+    # scrape, earlier snapshot) so a rebuild never depends on cwe.mitre.org
+    # being reachable or unchanged.
+    overrides_path = f"data/{extraction_date()}/cwe_type_overrides.csv"
+    if still_missing and os.path.exists(overrides_path):
+        overrides = pd.read_csv(overrides_path).set_index("cwe_id")["type"].to_dict()
+        for key in list(still_missing):
+            if key in overrides:
+                cwes.update({"_key": key, "type": overrides[key], "nature": "Self", "description": overrides[key]})
+                still_missing.remove(key)
+
     if still_missing:
-        from fork_attack.scrap import get_definitions
+        from fork_attack.knowledge_extraction.scrap import get_definitions
         for key in still_missing:
             cid = int(key.split("-")[1])
             definitions = get_definitions(cid)

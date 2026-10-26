@@ -1,0 +1,14 @@
+// Most frequent CAPEC attack patterns exploiting the CWEs of confirmed-reachable findings, with likelihood, severity, CWEs and repositories (Table tab:reachable_capec).
+FOR d IN semgrep_rules
+    FILTER d.reachability IN ["reachable", "always reachable"]
+    FOR cwe IN 1..1 OUTBOUND d semgrep_rules_cwes
+        FOR capec IN 1..1 INBOUND cwe cwe_capec
+            COLLECT capec_id = capec._key, name = capec.name,
+                    likelihood = capec.likelihood_of_attack,
+                    severity = capec.typical_severity
+            INTO groups
+            LET findings = UNIQUE(groups[*].d._key)
+            LET cwes = UNIQUE(groups[*].cwe._key)
+            LET repos = UNIQUE(groups[*].d.repository.name)
+            SORT LENGTH(findings) DESC, capec_id ASC
+            RETURN { capec_id, name, likelihood, severity, total: LENGTH(findings), cwes, repos }

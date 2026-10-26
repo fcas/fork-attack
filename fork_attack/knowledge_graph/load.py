@@ -1,27 +1,38 @@
-"""
-Populates the graph from files already produced by the raw-data pipeline
-(see fork_attack/scan.py for that stage: estige -> analysis -> scrap ->
-time_machine), plus nvd_cpe.py, attack.py and capec.py, which must have
-already been run to produce data/<today>/{nvd_cpes,attack,capec}.json --
-this script only reads those files, it does not fetch them.
+"""Loads the knowledge graph from the files produced by the raw-data pipeline.
+
+The inputs are written by scan.py (estige, reachability, analysis, scrap, and
+time_machine) and by knowledge_extraction's nvd_cpe.py, capec.py, and
+attack.py (data/<date>/{nvd_cpes,capec,attack}.json); this script only reads
+them and fetches nothing.
 
 Load order matters:
-  1. repositories -- no dependencies, just the 273-repo corpus.
-  2. dependabot/codeql -- populate cves/cwes/github_security_advisories from
-     this study's own scan results (date-filtered to the accepted window).
-  3. cwe_levels -- attaches the MITRE CWE hierarchy + repos/libraries
-     associations on top of the cwes/cves those scans populated.
-  4. semgrep -- an independent detection source, can create its own
-     cves/cwes/ghsa if a finding names one dependabot/codeql didn't surface.
-  5. cpe/cve_metadata -- enriches the cves collection now that it's
-     populated, from nvd_cpes.json (needs get_cve_ids() to see real data).
-  6. capec -- static MITRE taxonomy, linked to the cwes this run found via
-     cwe_capec edges; populates the capecs collection.
-  7. attack -- reads capec.json again to find which ATT&CK techniques map
-     to a CAPEC just ingested (capecs.has(...)), so it must run after capec,
-     not before, or every technique looks irrelevant and nothing loads.
+    1. repositories: the 273-repository corpus, which depends on nothing.
+    2. dependabot, codeql: the CVEs, CWEs, and GitHub advisories of this
+       study's own scans.
+    3. cwe_levels: the MITRE CWE hierarchy and the repository and library
+       associations, on top of the CWEs and CVEs of step 2.
+    4. semgrep, semgrep_sast: independent detection sources, which create any
+       CVE, CWE, or advisory that Dependabot and CodeQL did not report.
+    5. cpe, cve_metadata: the NVD data of the CVEs loaded so far.
+    6. capec: the CAPEC patterns that exploit the CWEs found.
+    7. attack: the ATT&CK techniques that a pattern of step 6 maps to, so it
+       must run after capec.
+    Finally, backfill_orphan_types() assigns a type to any CWE left without one.
+
+Usage:
+    python -m fork_attack.knowledge_graph.load [--fresh]
+
+    --fresh drops the database first, so the graph holds only this load.
 """
-from fork_attack.knowledge_graph.fork_attack_graph import ForkAttackGraph
+import sys
+
+from fork_attack.knowledge_graph.fork_attack_graph import ForkAttackGraph, drop_database
+
+# Every graph_* module opens the database at import time, so --fresh has to
+# drop it before they are imported, not inside __main__.
+if __name__ == '__main__' and "--fresh" in sys.argv:
+    drop_database()
+
 from fork_attack.knowledge_graph.graph_repositories import load_repositories_data
 from fork_attack.knowledge_graph.graph_dependabot import load_dependabot_data
 from fork_attack.knowledge_graph.graph_codeql import load_codeql_data

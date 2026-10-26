@@ -1,29 +1,30 @@
-"""
-Triggers a fresh CodeQL, Dependabot, and Semgrep pass across every fork in
-settings.repositories, so the next run of estige.py / reachability.py /
-nvd_cpe.py extracts current data. Run fork_attack.sync_forks first: this
-script only fixes and (re)triggers workflows, it does not sync fork content
-with upstream.
+"""Triggers a fresh CodeQL, Dependabot, and Semgrep scan on every fork in settings.repositories.
 
-Per repo, in order:
-  1. Fix `.github/workflows/codeql.yml` if it has a hardcoded `branches: [...]`
-     trigger (see fix_codeql_branch_trigger): a fork's default branch is
-     `main` or `master` inconsistently across upstreams, and a hardcoded
-     value here means `on: push` only fires for forks whose default branch
-     happens to match it. Preserves everything else in the file (the
-     auto-detected `language` matrix differs per repo).
-  2. Fix `.github/dependabot.yml` if it has the invalid
-     `insecure-external-code-execution` key (only valid for the `bundler`
-     ecosystem, not `pip`): this key fails the whole file's schema
-     validation, disabling Dependabot version updates repo-wide.
-  3. Re-enable + dispatch Semgrep (`workflow_dispatch`) and re-enable CodeQL
-     (GitHub auto-disables scheduled workflows after 60 days of inactivity).
-  4. If neither file needed a fix, push a no-op empty commit as a fallback
-     so CodeQL's `on: push` and Dependabot's dependency-graph re-evaluation
-     still get a trigger.
+Run fork_attack.sync_forks first: this script only fixes and (re)triggers the
+workflows; it does not sync the forks with their upstream repositories. The
+next run of estige.py, reachability.py, and nvd_cpe.py then extracts current
+data.
+
+Per repository, in order:
+    1. Fixes `.github/workflows/codeql.yml` when it hard-codes a
+       `branches: [...]` trigger (see fix_codeql_branch_trigger): the default
+       branch is `main` or `master` depending on the upstream, and a
+       hard-coded value makes `on: push` fire only on forks whose default
+       branch matches it. The rest of the file is preserved (the
+       auto-detected `language` matrix differs per repository).
+    2. Fixes `.github/dependabot.yml` when it has the
+       `insecure-external-code-execution` key, which is valid only for the
+       `bundler` ecosystem: with `pip`, it fails the file's schema validation
+       and disables Dependabot version updates for the whole repository.
+    3. Re-enables and dispatches Semgrep (`workflow_dispatch`) and re-enables
+       CodeQL (GitHub disables scheduled workflows after 60 days of
+       inactivity).
+    4. When neither file needed a fix, pushes an empty commit, so that
+       CodeQL's `on: push` and Dependabot's dependency-graph re-evaluation
+       still get a trigger.
 
 Usage:
-    poetry run python3 -m fork_attack.trigger_scans
+    python -m fork_attack.trigger_scans
 """
 import csv
 import logging

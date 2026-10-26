@@ -1,17 +1,16 @@
-"""Renders a small worked-example subgraph (one repository/commit with
-CodeQL, Semgrep SSC, and Semgrep SAST findings converging on it) in the same
-Graphviz style as the article's `images/ckg_example_*.png` figure.
+"""Renders a small worked-example subgraph of the CKG, in the style of the article's figure.
 
-This is a fixed, hand-picked example (currently: mlflow's commit
-bb95dc1879b2cf5a4f2488137c9f4cac778ad9b9), not a generic renderer -- when a
-node in the example goes stale (e.g. a finding drops out of scope after an
-ingestion-scope change), edit NODES/EDGES below to point at a still-live
-replacement instead of trying to parametrize this fully.
+One repository and commit with CodeQL, Semgrep Supply Chain, and Semgrep SAST
+findings converging on it, drawn with Graphviz like the article's
+`images/ckg_example_*.png`. The example is fixed and hand-picked (currently
+mlflow's commit bb95dc1879b2cf5a4f2488137c9f4cac778ad9b9), not a generic
+renderer: when one of its nodes goes stale (e.g., a finding drops out of
+scope after an ingestion change), edit NODES/EDGES below to point at a live
+replacement.
 
 Usage:
-    cd fork-attack && ARANGO_USERNAME=root ARANGO_PASSWORD=<pw> \
-        .venv/bin/python3 -m fork_attack.visualization.render_example_subgraph \
-        [output_path_without_extension]
+    export ARANGO_USERNAME=root ARANGO_PASSWORD=<password>
+    python -m fork_attack.visualization.render_example_subgraph [output_path_without_extension]
 """
 import sys
 
@@ -29,8 +28,7 @@ NODES = [
     ("capec126", "CAPEC-126\nPath Traversal\n(High likelihood)", "#2E8B57", "white", "box"),
     ("ssc_rule", "ssc-parity-def5f738\n(SEMGREP_SSC_RULE)\nno reachability analysis", "#8B8B00", "white", "box"),
     ("ghsa", "GHSA-2cm6-r77w-6g96\n(GITHUB_SECURITY_ADVISORY)", "#F39C12", "white", "box"),
-    ("sast_rule", "python-pyjwt-\nhardcoded-secret\n(SEMGREP_SAST_RULE)\nseverity: medium", "#1AA6A0", "white", "box"),
-    ("cwe798", "CWE-798\nUse of Hard-coded\nCredentials", "#4A78B0", "white", "box"),
+    ("sast_rule", "tainted-path-traversal-\nstdlib-flask\n(SEMGREP_SAST_RULE)\nseverity: high", "#1AA6A0", "white", "box"),
     ("owasp_a01_2025", "A01:2025\nBroken Access Control\n(OWASP)", "#B8860B", "white", "box"),
     ("owasp_a05_2017", "A05:2017\nBroken Access Control\n(OWASP)", "#B8860B", "white", "box"),
     ("owasp_a06_2021", "A06:2021\nVulnerable and Outdated\nComponents (OWASP)", "#B8860B", "white", "box"),
@@ -70,7 +68,7 @@ EDGES = [
     ("ssc_rule", "cwe284", "semgrep_rules_cwes"),
     ("ghsa", "cve", "ghsa_cve"),
     ("sast_rule", "commit", "semgrep_sast_rules_commits"),
-    ("sast_rule", "cwe798", "semgrep_sast_rules_cwes"),
+    ("sast_rule", "cwe22", "semgrep_sast_rules_cwes"),
     ("capec19", "t1027", "capec_attack"),
     ("capec19", "cwe284", "cwe_capec"),
     ("cve", "cwe284", "cve_cwe"),
@@ -82,7 +80,7 @@ def render(output_base):
     dot = graphviz.Digraph("ckg_example", format="png")
     dot.attr(rankdir="TB", dpi="300", fontsize="11",
               label=f"Cybersecurity knowledge graph example for repository `{REPO}`: "
-                    f"CodeQL (CWE-22/23), Semgrep SSC (CVE-2026-8147), and Semgrep SAST (CWE-798) findings sharing the same commit",
+                    f"CodeQL (CWE-22/23), Semgrep SSC (CVE-2026-8147), and Semgrep SAST (CWE-22) findings sharing the same commit",
               labelloc="t")
     dot.attr("node", style="filled,rounded", fontname="Helvetica", fontsize="11")
     dot.attr("edge", fontname="Helvetica", fontsize="9")

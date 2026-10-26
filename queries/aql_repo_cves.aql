@@ -1,0 +1,8 @@
+// Repositories with the most reachable CVE findings and their CVE identifiers (Table tab:reachable_cve).
+FOR d IN semgrep_rules
+    FILTER d.reachability IN ["reachable", "always reachable"]
+    FOR cve IN 1..1 OUTBOUND d semgrep_rules_cves
+        COLLECT repo = d.repository.name INTO groups
+        LET ids = SORTED_UNIQUE(groups[*].cve._key)
+        SORT LENGTH(groups) DESC
+        RETURN { repo, total: LENGTH(groups), ids }

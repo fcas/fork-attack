@@ -1,0 +1,8 @@
+// Distinct CVEs behind confirmed-reachable Semgrep SSC findings, grouped by CVSS attack vector (Table tab:attack_vector).
+FOR d IN semgrep_rules
+    FILTER d.reachability IN ["reachable", "always reachable"]
+    FOR cve IN 1..1 OUTBOUND d semgrep_rules_cves
+        LET parts = SPLIT(cve.cvss.vector_string, '/')
+        LET av = FIRST(parts[* FILTER STARTS_WITH(CURRENT, 'AV:')])
+        COLLECT vector = SUBSTITUTE(av, 'AV:', ''), cve_id = cve._key
+        RETURN { vector, cve_id }

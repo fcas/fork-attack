@@ -1,0 +1,9 @@
+// CAPEC coverage (CWEs with at least one CAPEC attack pattern) by CWE abstraction level.
+FOR c IN cwes
+    LET has_capec = LENGTH(
+        FOR v IN 1..1 INBOUND c cwe_capec RETURN 1
+    ) > 0
+    COLLECT type = c.type, covered = has_capec
+    WITH COUNT INTO total
+    SORT type, covered DESC
+    RETURN { type, covered, total }

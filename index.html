@@ -1,7 +1,192 @@
-<!DOCTYPE html>
-<html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI Supply Chain Security Explorer</title>
+  <meta name="description" content="Interactive companion to the study of security weaknesses, reachability, and disclosure readiness in 273 open-source Python AI libraries.">
+  <script>
+    // Apply the saved theme before the first paint (Auto follows the system setting).
+    try { const t = localStorage.getItem("theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}
+  </script>
+  <link rel="stylesheet" href="site/style.css">
+  <script src="site/vendor/chart.umd.min.js" defer></script>
+  <script src="site/vendor/d3.min.js" defer></script>
+  <script src="site/ckg.js" defer></script>
+  <script src="site/supply.js" defer></script>
+  <script src="site/responses.js" defer></script>
+  <script src="site/assess.js" defer></script>
+  <script src="site/app.js" defer></script>
+</head>
 <body>
-<h1>Hello World</h1>
-<p>I'm hosted with GitHub Pages.</p>
+  <header class="top">
+    <div class="wrap">
+      <div class="titlebar">
+        <h1>AI Supply Chain Security Explorer</h1>
+        <div class="theme" role="group" aria-label="Color theme">
+          <button type="button" data-theme-choice="auto">Auto</button>
+          <button type="button" data-theme-choice="light">Light</button>
+          <button type="button" data-theme-choice="dark">Dark</button>
+        </div>
+      </div>
+      <p class="lede">Interactive companion to the article on security weaknesses and vulnerabilities in 273 open-source Python AI libraries: what the static analysis found, which dependency vulnerabilities are actually reachable, and how prepared the projects are to receive security reports.</p>
+      <nav class="tabs" role="tablist">
+        <button role="tab" data-tab="overview" aria-selected="true">Overview</button>
+        <button role="tab" data-tab="corpus">Corpus</button>
+        <button role="tab" data-tab="cwe">CWE hierarchy</button>
+        <button role="tab" data-tab="reach">Reachability</button>
+        <button role="tab" data-tab="tests">Propositions &amp; tests</button>
+        <button role="tab" data-tab="assess">Assess a library</button>
+        <button role="tab" data-tab="supply">Supply chain</button>
+        <button role="tab" data-tab="ckg">Knowledge graph</button>
+        <button role="tab" data-tab="responses">Maintainer responses</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section id="overview" class="panel active">
+      <div class="kpis" id="kpis"></div>
+      <div class="grid2">
+        <figure class="card"><figcaption>Semgrep Supply Chain verdicts (2,900 findings)</figcaption><canvas id="verdictChart"></canvas></figure>
+        <figure class="card"><figcaption>Disclosure channel of the 216 repositories with findings</figcaption><canvas id="channelChart"></canvas></figure>
+      </div>
+      <p class="note">All analyses come from the extraction of August 14–16, 2026; corpus metrics and open issues from <span id="corpusDate"></span>. Source data, queries, and the reproducibility package are in this repository.</p>
+    </section>
+
+    <section id="corpus" class="panel">
+      <div class="controls">
+        <input id="q" type="search" placeholder="Search repository or PyPI package…" aria-label="Search">
+        <select id="origin" aria-label="Origin"><option value="">All origins</option><option value="list">From the curated list</option><option value="added">Added libraries</option></select>
+        <select id="status" aria-label="Status"><option value="">All statuses</option><option value="active">Active</option><option value="stale">No commit in a year</option><option value="archived">Archived</option></select>
+        <span id="count" class="muted"></span>
+      </div>
+      <div class="grid2">
+        <figure class="card"><figcaption>Repositories by time since last commit</figcaption><canvas id="inactChart"></canvas></figure>
+        <figure class="card"><figcaption>Stars vs. monthly PyPI downloads (log scales; hover for details)</figcaption><canvas id="scatterChart"></canvas></figure>
+      </div>
+      <div class="tablewrap"><table id="corpusTable"></table></div>
+    </section>
+
+    <section id="cwe" class="panel">
+      <div class="controls">
+        <label>Level <select id="level">
+          <option value="pillar">Pillars</option><option value="category">Categories</option><option value="class">Classes</option>
+          <option value="base" selected>Bases</option><option value="variant">Variants</option><option value="view">Views</option>
+        </select></label>
+        <span id="levelInfo" class="muted"></span>
+      </div>
+      <figure class="card tall"><figcaption id="cweCaption"></figcaption><canvas id="cweChart"></canvas></figure>
+      <p class="note">Counts are inherited through the hierarchy: a frequent Base such as CWE-22 inflates every ancestor. CodeQL and Dependabot findings.</p>
+    </section>
+
+    <section id="reach" class="panel">
+      <div class="grid2">
+        <figure class="card"><figcaption>Age of reachable CVEs at collection (202 CVE-backed findings)</figcaption><canvas id="ageChart"></canvas></figure>
+        <figure class="card"><figcaption>OWASP Top 10:2021 categories beyond A06</figcaption><canvas id="owaspChart"></canvas></figure>
+      </div>
+      <div class="controls">
+        <label>Table <select id="reachTable">
+          <option value="epss_top10">Ten highest EPSS-scored CVEs</option>
+          <option value="reachable_capec">CAPEC attack patterns</option>
+          <option value="reachable_attack">ATT&amp;CK techniques</option>
+          <option value="reachable_cves_by_repository">Reachable CVEs per repository</option>
+          <option value="owasp_reachable">OWASP categories</option>
+        </select></label>
+      </div>
+      <h3 id="reachTitle" class="tabletitle"></h3>
+      <div class="tablewrap"><table id="reachDetail"></table></div>
+    </section>
+
+    <section id="tests" class="panel">
+      <h3>Reachable vs. other findings (effect sizes)</h3>
+      <div class="tablewrap"><table id="statsTable"></table></div>
+      <h3>Complexity propositions (Spearman)</h3>
+      <div class="tablewrap"><table id="complexTable"></table></div>
+      <h3>Maintenance behavior (P5) and dependency cascades</h3>
+      <div class="kpis" id="behaviorKpis"></div>
+      <p class="note">Values are the frozen results the reproducibility package checks (<code>data/2026-08-16/expected_analyses.json</code>). Bold p-values are below 0.05.</p>
+    </section>
+    <section id="assess" class="panel">
+      <div class="kpis" id="assessKpis"></div>
+      <div class="controls">
+        <input id="assessQuery" type="search" list="assessList" value="evidentlyai/evidently" placeholder="Repository or PyPI package (e.g. ray, mlflow)…" aria-label="Library">
+        <datalist id="assessList"></datalist>
+        <button id="assessGo" class="btn">Assess</button>
+        <span class="muted">Try:</span>
+        <button class="btn ghost" data-assess-pick="evidentlyai/evidently">evidently</button>
+        <button class="btn ghost" data-assess-pick="ray-project/ray">ray</button>
+        <button class="btn ghost" data-assess-pick="mlflow/mlflow">mlflow</button>
+        <button class="btn ghost" data-assess-pick="scikit-learn/scikit-learn">scikit-learn</button>
+      </div>
+      <div id="assessResult"></div>
+      <p class="note">Technical exposure comes from the knowledge graph (<code>queries/aql_library_assessment.aql</code>, the per-library traversal of the article's dependency-selection query): Semgrep Supply Chain findings whose vulnerable code the library is confirmed to reach. Governance signals come from the TOE dataset (private vulnerability reporting and security policy, checked for the 216 repositories with findings) and the corpus metrics. The verdict combines both sides as in the article's illustration (<code>fork_attack/site.py</code>, function <code>verdict</code>). It describes the frozen extraction of August 2026, not the library's current state, and it is a starting point for an adoption decision, not a security certification: most findings received no reachability analysis, and source-code weaknesses are not part of it.</p>
+    </section>
+
+    <section id="supply" class="panel">
+      <div class="kpis" id="supplyKpis"></div>
+      <div class="controls">
+        <input id="supplyQuery" type="search" list="supplyList" placeholder="Find a library (e.g. numpy, mlflow)…" aria-label="Library">
+        <datalist id="supplyList"></datalist>
+        <label>Show <select id="supplyMode">
+          <option value="hubs">Libraries depended on by 3+ others, and their dependents</option>
+          <option value="all">All connected libraries</option>
+        </select></label>
+        <label>Color <select id="supplyColor">
+          <option value="vuln">Known vulnerable dependencies</option>
+          <option value="status">Activity status</option>
+        </select></label>
+      </div>
+      <div class="ckggrid">
+        <div class="card"><div id="supplyView"></div><p id="supplyCount" class="note"></p></div>
+        <aside class="card" id="supplyInfo"></aside>
+      </div>
+      <div class="grid2">
+        <figure class="card"><figcaption>Most depended-upon corpus libraries (number of corpus libraries that declare them)</figcaption><canvas id="hubChart"></canvas></figure>
+        <figure class="card"><figcaption>Vulnerable dependencies shared by most corpus libraries</figcaption><canvas id="vulnHubChart"></canvas></figure>
+      </div>
+      <p class="note">A link A → B means that library A declares B's PyPI package in a dependency manifest (requirements, pyproject, setup, Pipfile, or environment files) at the analyzed commit; only dependencies that are themselves corpus libraries are drawn. Vulnerable dependencies come from the knowledge graph (Dependabot and GitHub advisories). Generated by <code>fork_attack/supply_chain.py</code>.</p>
+    </section>
+
+    <section id="ckg" class="panel">
+      <div class="controls">
+        <label>View <select id="ckgMode"><option value="explore">Explore a node</option><option value="schema">Schema</option></select></label>
+        <span id="ckgStatus" class="muted"></span>
+      </div>
+      <div class="controls" id="ckgExploreControls">
+        <input id="ckgQuery" type="search" list="ckgList" value="mlflow" placeholder="Repository, CVE, CWE, CAPEC, ATT&amp;CK technique, dependency…" aria-label="Node">
+        <datalist id="ckgList"></datalist>
+        <label>Depth <select id="ckgDepth"><option selected>1</option><option>2</option><option>3</option></select></label>
+        <button id="ckgGo" class="btn">Show</button>
+        <span class="muted">Try:</span>
+        <button class="btn ghost" data-ckg-pick="mlflow">mlflow</button>
+        <button class="btn ghost" data-ckg-pick="CVE-2026-45829">CVE-2026-45829</button>
+        <button class="btn ghost" data-ckg-pick="CWE-22">CWE-22</button>
+        <button class="btn ghost" data-ckg-pick="T1499">T1499</button>
+      </div>
+      <div class="controls chips" id="ckgFilters"></div>
+      <div class="ckggrid">
+        <div class="card"><div id="ckgView"></div><p id="ckgCount" class="note"></p></div>
+        <aside class="card" id="ckgInfo"></aside>
+      </div>
+      <p class="note">The whole cybersecurity knowledge graph, exported from the frozen dataset (<code>site/ckg.json</code>). Commits are traversed but hidden by default; CPEs are hidden by default. Reachability verdicts are Semgrep Supply Chain's; the graph relates them to the other standards.</p>
+    </section>
+    <section id="responses" class="panel">
+      <div class="kpis" id="respKpis"></div>
+      <div class="grid2">
+        <div class="card"><h3 class="cardtitle">Sentiment map of maintainer and community replies</h3><div id="sentimentMap"></div>
+          <p class="note">Polarity coded by one author after reading each human comment in full; a description of tone, not a validated sentiment measure.</p></div>
+        <div class="card"><h3 class="cardtitle">How tone changed after itemized details were sent</h3><div id="transitions"></div>
+          <h3 class="cardtitle">Reactions without a comment</h3><div id="silent"></div></div>
+      </div>
+      <div class="grid2">
+        <figure class="card"><figcaption>Private vulnerability reports on October 26, 2026 (51 sent)</figcaption><canvas id="privateChart"></canvas></figure>
+        <div class="card"><h3 class="cardtitle">Four ways maintainers received the reports</h3><div id="categories"></div></div>
+      </div>
+      <p class="note">All values are aggregates reported in the article. No project, person, or quotation is shown, following the study's ethical commitments; replies received after the first snapshot are not included in the coding.</p>
+    </section>
+  </main>
+
+  <footer class="wrap muted">Static page built from <code>site/data.json</code> (generated by <code>fork_attack/site.py</code>). Charts: Chart.js; graph: D3 (vendored in <code>site/vendor/</code>). A single-file version is in <code>explorer.html</code>.</footer>
 </body>
 </html>

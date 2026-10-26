@@ -1,0 +1,8 @@
+// Confirmed-reachable Semgrep SSC findings (reachable, always reachable) aggregated by reachability verdict and severity (Table tab:reachability_severity).
+FOR d IN semgrep_rules
+    FILTER d.reachability IN ["reachable", "always reachable"]
+    COLLECT reachability = d.reachability,
+            severity = d.severity
+    WITH COUNT INTO total
+    SORT reachability, total DESC
+    RETURN { reachability, severity, total }

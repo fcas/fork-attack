@@ -1,74 +1,107 @@
-# Fork-Attack: Análise de Vulnerabilidades em Bibliotecas de ML
+# fork-attack: Vulnerabilities and Organizational Readiness in the AI Software Supply Chain
 
-![alt text](resources/logo.jpeg)
+![fork-attack logo](resources/logo.jpeg)
 
-**Ferramenta para detecção de falhas de segurança em bibliotecas de aprendizado de máquina (ML)**
+Code, data, and supplementary material for the study of 273 open-source Python AI libraries. The study forks every library, runs CodeQL, Dependabot, and Semgrep on the forks, integrates the findings with CWE, CVE, CPE, CAPEC, ATT&CK, CVSS, and EPSS in a cybersecurity knowledge graph (CKG), qualifies which dependency vulnerabilities are reachable, notifies the maintainers of the affected projects, and tests propositions derived from Complexity Theory, the TOE framework, and absorptive capacity.
 
-## 📌 Visão Geral
-Este projeto visa **identificar e analisar vulnerabilidades** em bibliotecas populares de *Machine Learning* (ML), fornecendo:
-- Um **conjunto de dados** de vulnerabilidades e falhas e suas correlações.
-- **Scripts automatizados** para verificação de dependências inseguras.
-- **Relatórios de segurança** baseados em CWE e CVEs.
+### About the name
 
-O objetivo é **ajudar pesquisadores e desenvolvedores** a avaliar riscos em seus projetos e contribuir para um ecossistema de ML mais seguro.
-
----  
-## 🔧 Funcionalidades
-✔ **Análise estática de código** (SAST) para detectar vulnerabilidades e falhas comuns, usando Dependabot e CodeQL.  
-✔ **Verificação de dependências** desatualizadas ou com falhas conhecidas (CVE e CWE).  
-✔ **Geração de relatórios** em CSV. 
-
----  
-## 🚀 Como Usar
-
-### Pré-requisitos
-- Python 3.9+
-- `pip` (gerenciador de pacotes)
-- Variáveis de ambiente: `GITHUB_TOKEN` (token com acesso aos forks), `GITHUB_OWNER` (usuário/organização dona dos forks analisados), `FORKS_DIR` (diretório local onde os forks são clonados), e `SEMGREP_DEPLOYMENT_SLUG` (slug do deployment Semgrep) — nenhum commitado no repositório por questões de double-blind review.
-
-### Instalação
-```bash
-git clone https://github.com/<>/fork-attack.git
-cd fork-attack
-poetry install
-poetry run python fork_attack/scan.py
-
-# HELP
-poetry run python fork_attack/scan.py --help
-```
+The name is a provocation about the exposure of the software supply chain itself. Forking, the standard GitHub mechanism for working on a copy of a public repository, gives anyone the code of a library to analyze, and a weakness in a widely shared library reaches every project and organization that builds on it. The study's purpose is exclusively defensive: no exploitation, intrusion, or unauthorized access was attempted against any project, and the maintainers of 202 of the 216 projects with findings were notified through each project's own channels.
 
 ---
-## Project Structure / File Reference
+## Reproducing the results (Docker)
 
-### Raw-data pipeline (`fork_attack/`)
+`docker-compose.yml` has two modes, selected by the `MODE` variable.
 
-Run in this order by `scan.py`'s `main()`:
+### `MODE=ckg` (default): rebuild the graph from the frozen dataset
 
-- **`estige.py`** — forks every repo in `settings.py`, configures Dependabot/CodeQL/Semgrep on each fork, and collects their raw findings into `data/<date>/code_analysis_result.csv` (CodeQL) and `data/<date>/dependabot_result.csv` (Dependabot).
-- **`reachability.py`** — fetches Semgrep's own findings via its API (`fetch_and_save_findings` for Supply Chain/`issue_type=sca`, `fetch_and_save_sast_findings` for Code/`issue_type=sast`) into `data/<date>/semgrep_findings.json` and `semgrep_sast_findings.json`. Runs outside GitHub Actions, so `scan.py` calls it explicitly between `estige_run()` and `analysis_run()`.
-- **`analysis.py`** — summarizes the raw CodeQL/Dependabot CSVs by severity and by CWE/CVE id, producing `code_analysis_severity.csv`, `code_analysis_cwe_{level}.csv`, `dependabot_severity.csv`, `dependabot_cve_{level}.csv`, and repo-level breakdowns. Must run from inside `fork_attack/` (uses `../data/<date>/...` relative paths and a bare `from utils import ...`).
-- **`scrap.py`** — for every unique CWE id surfaced by `analysis.py`'s per-level CSVs, scrapes that CWE's MITRE definitions page (`cwe.mitre.org/data/definitions/<id>.html`) for its ChildOf/MemberOf/etc. relations, tagging each with the anchor CWE's occurrence count. Outputs `cwe_definitions.csv`/`cve_definitions.csv` (per-relation rows) and `cwe_definitions_agg.csv`/`cve_definitions_agg.csv`/`all_definitions_agg.csv` (summed by type/id/description — no repo/library detail). Also runs from inside `fork_attack/`.
-- **`time_machine.py`** — enriches `cwe_definitions.csv`/`cve_definitions.csv` with `libraries`/`repos` columns (which repos/libraries triggered each anchor CWE), producing `cwe_definitions_lib.csv`/`cve_definitions_lib.csv` (these two are what `graph_cwe_levels.py` actually loads into the graph) and their aggregated counterparts `cwe_definitions_lib_agg.csv`/`cve_definitions_lib_agg.csv`/`all_definitions_agg_libs.csv` (the CVE+CWE-combined file — the ground truth for this study's Pillar/Category/Class/Base/Variant/View tables).
-- **`scan.py`** — orchestrates the four scripts above in order (estige → reachability → analysis → scrap → time_machine) via `typer`.
+Rebuilds the CKG from the frozen extraction in `data/2026-08-16`, checks it against the article's numbers, and renders the graph figures into `out/`. It needs no credentials and no network access.
 
-### Knowledge graph (`fork_attack/knowledge_graph/`)
+```bash
+docker compose up --build --abort-on-container-exit --exit-code-from ckg
+```
 
-- **`fork_attack_graph.py`** — `ForkAttackGraph` singleton: connects to ArangoDB, declares/creates every vertex and edge collection this study's ontology needs.
-- **`load.py`** — orchestrates every `graph_*.py` loader below in dependency order, then a final `backfill_orphan_types()` pass. The authoritative entry point for (re)populating the graph from the CSVs/JSONs above.
-- **`graph_repositories.py`** — loads the 273-repo corpus as `repositories` nodes.
-- **`graph_dependabot.py`** — loads Dependabot alerts (`pip`-ecosystem, `state==open`, `has_lastro`-filtered) into `cves`/`cwes`/`github_security_advisories`/`dependencies`, tagging each CVE/CWE's `sources` with `"dependabot"`.
-- **`graph_codeql.py`** — loads CodeQL alerts (`python`-language, own workflow, `state==open`, `has_lastro`-filtered) into `codeql_rules`/`cwes`, tagging each CWE's `sources` with `"codeql"`.
-- **`graph_cwe_levels.py`** — loads `cwe_definitions_lib.csv`/`cve_definitions_lib.csv` into the CWE hierarchy edges (`cwe_pillars`/`_categories`/`_classes`/`_bases`/`_variants`/`_views`/`_composites`/`_chains`); `backfill_orphan_types()` live-scrapes MITRE for any CWE that ended up without a `type` (e.g., one only a later loader introduced).
-- **`graph_semgrep.py`** — loads Semgrep Supply Chain findings (`pypi`-ecosystem-filtered) into `semgrep_rules`, tagging CVEs/CWEs `sources` with `"semgrep ssc"`; treated as a first-class detection source (creates bare CVE/CWE/GHSA nodes if not already present).
-- **`graph_semgrep_sast.py`** — loads Semgrep Code (SAST) findings, filtered to `state==unresolved`, `has_lastro`, and `.py`-file-extension (the only reliable Python-ecosystem gate — Semgrep's `generic.*` rules aren't language-scoped by rule name), into `semgrep_sast_rules`, tagging CWEs' `sources` with `"semgrep sast"`. Used narrowly for hard-coded-credential detection (Section "Semgrep SAST Findings" of the paper).
-- **`graph_cpe.py`** / **`graph_cve_metadata.py`** — enrich `cves`/`cpes` from the NVD API (CVSS, EPSS, CPE bindings).
-- **`graph_capec.py`** / **`graph_attack.py`** — load MITRE CAPEC attack patterns and ATT&CK techniques, linking them to the CWEs/CAPECs already in the graph.
+The command exits with code 0 only if every collection and derived number matches `data/2026-08-16/expected_counts.json` and every recomputed analysis matches `expected_analyses.json`. While the `arangodb` service is running, the graph can be browsed at http://localhost:8530 (user `root`, password `openSesame`, or `ARANGO_PASSWORD`).
 
-### Utilities
+What makes the graph identical on any machine:
 
-- **`utils.py`** — shared helpers: `extraction_date()`/`analysis_date_range()` (date-window logic), `is_known_repo()`/`KNOWN_REPOS` (273-repo corpus allowlist), `has_lastro()` (verifies a finding's file path still exists at the repo's current HEAD), `upsert_edge()`, `add_source()` (appends a tool name to a CVE/CWE's `sources` array), `normalize_tag()`, `row_to_json()`.
-- **`settings.py`** — the corpus definition: the 273 `(github_url, ...)` tuples every other script iterates over, plus the `OWNER` GitHub account (read from the `GITHUB_OWNER` env var).
-- **`singleton.py`** — the `Singleton` metaclass `ForkAttackGraph` uses.
-- **`nvd_cpe.py`** — fetches NVD CPE data into `data/<date>/nvd_cpes.json`.
-- **`sync_forks.py`** — re-syncs a fork with its upstream (handles the `.github` overwrite/branch-rename logic described in the paper's "Upstream Synchronization" subsection).
-- **`trigger_scans.py`** / **`wait_for_scans.py`** — dispatch and poll GitHub Actions runs (CodeQL/Dependabot) across the corpus.
+1. **Frozen inputs.** Every loader reads only `data/2026-08-16`; the type of CWEs absent from that snapshot comes from `cwe_type_overrides.csv`, without access to `cwe.mitre.org`.
+2. **Recorded filtering decisions.** The decisions of the provenance filter (does the finding's file still exist in the fork?) are recorded in `provenance.json`, with each fork's commit at the extraction date. Without `FORKS_DIR`, the rebuild uses this manifest instead of local clones, which may have changed.
+3. **Normalized identifiers.** Repository names are compared without the owner prefix (the anonymized and the original dataset produce the same graph), and package names follow PEP 503 (`Jinja2` and `jinja2` become one node).
+4. **Clean, ordered load.** `load --fresh` empties the database before loading, so nothing from an earlier load remains in the graph.
+5. **Automatic verification.** `verify` compares the size of each collection and the derived numbers used in the article with `expected_counts.json`. `analyses.reachability_tests` (association tests with effect sizes), `analyses.cascade` (how many repositories each CVE and each vulnerable package reach), `analyses.centrality` (proposition C3), `analyses.maintainer_behavior` (proposition P5, on the Dependabot pull requests collected in `data/2026-10-23`), and `analyses.library_assessment` (the per-library verdicts of the site that the article reports) recompute the article's analyses and compare them with `expected_analyses.json`. Any difference fails the run.
+6. **Pinned environment.** ArangoDB 3.12.5.2 and the Python image are pinned by digest, and the Python packages by `requirements.lock.txt`.
+
+### `MODE=pipeline`: re-run the whole study under your own GitHub account
+
+Forks the 273 repositories to `GITHUB_OWNER`, configures and runs CodeQL, Dependabot, and Semgrep on the forks, collects the findings into `data/<today>` (or `EXTRACTION_DATE`), downloads the NVD, CAPEC, and ATT&CK data, and loads the graph. Since alerts change over time, the numbers will differ from the article's; the new run's `expected_counts.json` and `provenance.json` are written at the end, so that it can later be rebuilt with `MODE=ckg EXTRACTION_DATE=<date>`.
+
+```bash
+MODE=pipeline DATA_ACCESS=rw \
+GITHUB_OWNER=<your-user> GITHUB_TOKEN=<token with repo and workflow scopes> \
+SEMGREP_TOKEN=<token> SEMGREP_DEPLOYMENT_SLUG=<deployment> \
+docker compose up --build --abort-on-container-exit --exit-code-from ckg
+```
+
+`GITHUB_OWNER` can also be fixed in the image (`docker compose build --build-arg GITHUB_OWNER=<your-user>`); the token never goes into the image and is passed only at run time.
+
+### Running without Docker
+
+Requires Python 3.10+ with Poetry (`poetry install`), an ArangoDB instance (`ARANGO_HOST`, `ARANGO_USERNAME`, `ARANGO_PASSWORD`), and, for the pipeline, the environment variables `GITHUB_TOKEN`, `GITHUB_OWNER`, `FORKS_DIR` (where the forks are cloned), `SEMGREP_TOKEN`, and `SEMGREP_DEPLOYMENT_SLUG`. None of them is committed to the repository. `docker/entrypoint.sh` lists, in order, the commands each mode runs.
+
+---
+## Repository layout
+
+| Path | Contents |
+|---|---|
+| `data/2026-08-16/` | Frozen extraction behind the CKG (CodeQL, Dependabot, and Semgrep findings, CWE/CVE definitions, NVD, CAPEC, and ATT&CK data), with `provenance.json`, `expected_counts.json`, and `expected_analyses.json` |
+| `data/2026-08-24/` | GitHub Secret Scanning alerts (hard-coded credentials) |
+| `data/2026-10-22/`, `data/2026-10-23/` | Repository popularity and activity, open issues and pull requests, Dependabot pull requests, and the dataset of the TOE tests |
+| `fork_attack/` | Source code (see below) |
+| `queries/` | AQL queries behind the reachability analyses of the article |
+| `supplementary/` | Supplementary material referenced by the article (see below) |
+| `index.html`, `site/`, `explorer.html` | Interactive site: corpus, CWE hierarchy, reachability, statistical tests, a per-library assessment (reachable CVEs and governance signals, with a verdict), dependencies between the corpus libraries, CKG explorer, and disclosure census. `explorer.html` is the same site in a single self-contained file. Data built by `python -m fork_attack.site` (`--ckg` and `--assess` read the ArangoDB graph; `--standalone` builds `explorer.html`) |
+| `.github/` | Dependabot and CodeQL configuration applied to every fork |
+| `docker/`, `Dockerfile`, `docker-compose.yml` | Reproducibility package |
+
+### Supplementary material (`supplementary/`)
+
+- `cwe_tables.md`: Supplementary Tables S1–S5 (the 25 most frequent CWE Categories, Classes, Bases, and Variants, and the CWE Views).
+- `cwe_levels.md`, `cwe_families.md`, `cwe_libraries.md`: CWE abstraction levels, the most frequent CWEs grouped by weakness family, and the libraries most associated with each CWE level.
+- `ckg_schema.md`: schema of the knowledge graph.
+- `corpus.md`: per-repository metrics of the 273 repositories.
+- `reachable_cves_by_repository.md`, `reachable_capec.md`, `reachable_attack.md`, `owasp_reachable.md`, `epss_reachable.md`, `epss_top10.md`: detailed tables of the reachability analysis.
+- `hardcoded_secrets.md`: breakdown of the hard-coded secret findings by rule.
+
+### Source code (`fork_attack/`)
+
+**Raw-data pipeline**, orchestrated by `scan.py` (run from inside `fork_attack/`):
+
+- `estige.py`: forks every repository listed in `settings.py`, configures Dependabot, CodeQL, and Semgrep on each fork, and collects their findings into `data/<date>/`.
+- `knowledge_extraction/reachability.py`: fetches the Semgrep Supply Chain and Semgrep Code findings through the Semgrep API.
+- `analysis.py`: summarizes the CodeQL and Dependabot findings by severity and by CWE/CVE.
+- `knowledge_extraction/scrap.py`: retrieves each CWE's relations (ChildOf, MemberOf, etc.) from MITRE.
+- `time_machine.py`: links each CWE and CVE to the libraries and repositories that triggered it.
+- `trigger_scans.py`, `wait_for_scans.py`, `sync_forks.py`: trigger and monitor the scans across the forks, and synchronize each fork with its upstream repository.
+- `knowledge_extraction/` also collects NVD/CPE (`nvd_cpe.py`), CAPEC (`capec.py`), ATT&CK (`attack.py`), Secret Scanning alerts (`secret_scanning.py`), and Dependabot pull requests (`dependabot_prs.py`).
+
+**Knowledge graph** (`knowledge_graph/`, ArangoDB):
+
+- `load.py`: loads every collection from the files above, in dependency order (`--fresh` empties the database first).
+- `graph_repositories.py`, `graph_dependabot.py`, `graph_codeql.py`, `graph_semgrep.py`, `graph_semgrep_sast.py`, `graph_cwe_levels.py`, `graph_cpe.py`, `graph_cve_metadata.py`, `graph_capec.py`, `graph_attack.py`: one loader per source.
+- `verify.py`: checks the loaded graph against `expected_counts.json`.
+
+**Analyses** (`analyses/`; `--check` compares with the frozen values, `--write` freezes new ones):
+
+- `reachability_tests.py`: association tests between reachability and severity, EPSS, attack vector, and CVE age, with effect sizes.
+- `cascade.py`: how far a single vulnerability spreads across the corpus.
+- `complexity.py`, `centrality.py`: tests of the Complexity Theory propositions C1–C3.
+- `maintainer_behavior.py`: test of proposition P5 on Dependabot pull requests.
+- `library_assessment.py`: the numbers the article reports from the site's per-library assessment.
+- `toe_analysis.py` (in `fork_attack/`): tests of the TOE propositions on the adoption of disclosure practices and the response to notifications.
+
+**Disclosure and site:**
+
+- `security_issues.py`: prepares the notification of each project with findings through its own channel (private vulnerability reporting, public issue, or the channel named in its security policy) and keeps a record of each notification. These records link to the notifications on GitHub and would identify the reporting account, so they are kept outside version control during double-blind review; the article and the site report them only in aggregate. Projects that asked not to be contacted again are listed outside version control and are never notified.
+- `site.py`, `supply_chain.py`, `popularity.py`, `corpus_table.py`, `cwe_tables.py`: data for the site and the supplementary tables.
+- `visualization/`: renders the graph figures of the article.

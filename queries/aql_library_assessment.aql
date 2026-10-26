@@ -1,0 +1,26 @@
+// Technical side of the library assessment (site tab "Assess a library"): for every
+// repository, its Semgrep SSC findings by verdict and the confirmed-reachable CVEs with
+// severity, EPSS, attack vector, and the attack patterns and techniques they lead to.
+// Per repository, the same traversal as the dependency-selection query of the article.
+FOR r IN repositories
+  LET findings = (FOR c IN 1..1 OUTBOUND r repositories_commits
+                    FOR s IN 1..1 INBOUND c semgrep_rules_commits RETURN s)
+  LET cves = (
+    FOR s IN findings
+      FILTER s.reachability IN ["reachable", "always reachable"]
+      FOR cve IN 1..1 OUTBOUND s semgrep_rules_cves
+        LET capecs = (FOR w IN 1..1 OUTBOUND cve cve_cwe
+                        FOR p IN 1..1 INBOUND w cwe_capec RETURN DISTINCT p._id)
+        LET techniques = (FOR p IN capecs
+                            FOR t IN 1..1 OUTBOUND p capec_attack RETURN DISTINCT t._key)
+        COLLECT id = cve._key, cvss = cve.cvss.base_score, severity = cve.cvss.base_severity,
+                epss = cve.epss_score, vector = cve.cvss.vector_string,
+                n_capec = LENGTH(capecs), n_attack = LENGTH(techniques)
+        SORT cvss DESC
+        RETURN { id, cvss, severity, epss, vector, n_capec, n_attack })
+  RETURN {
+    repo: r._key,
+    findings: LENGTH(findings),
+    verdicts: MERGE(FOR s IN findings COLLECT v = s.reachability WITH COUNT INTO n RETURN { [v]: n }),
+    cves
+  }

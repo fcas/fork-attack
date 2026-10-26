@@ -1,11 +1,21 @@
+"""Downloads the MITRE CAPEC catalog into data/<date>/capec.json.
+
+Parses the latest CAPEC XML and keeps, for each attack pattern, its name and
+attributes, the CWEs it exploits, its related attack patterns, and its
+mappings to ATT&CK techniques. graph_capec.py and graph_attack.py load them
+into the CKG.
+
+Usage:
+    python -m fork_attack.knowledge_extraction.capec
+"""
 import json
 import logging
 import os
 import re
 import xml.etree.ElementTree as ET
-from datetime import date
 
 import requests
+from fork_attack.utils import DATA_DIR, extraction_date
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s', datefmt='%Y-%m-%d %H:%M:%S')
 logger = logging.getLogger(__name__)
@@ -95,7 +105,7 @@ def fetch_and_save_capec(output_file=None):
     # Persisted under today's date, the raw extraction date, following the same
     # convention as the per-repo Dependabot/CodeQL dumps in data/<date>/.
     if output_file is None:
-        output_file = f"data/{date.today()}/capec.json"
+        output_file = f"{DATA_DIR}/{extraction_date()}/capec.json"
 
     logger.info(f"Downloading CAPEC catalog from {CAPEC_XML_URL}...")
     xml_bytes = download_capec_xml()

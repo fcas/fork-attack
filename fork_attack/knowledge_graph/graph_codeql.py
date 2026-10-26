@@ -1,3 +1,10 @@
+"""Loads the CodeQL alerts into the CKG (codeql_rules, commits, and their edges).
+
+Keeps the open Python alerts produced by this study's own CodeQL workflow whose
+file still exists in the fork (has_provenance), and links each repository to
+its analyzed commit and each rule, and each CWE tagged on it, to the commit
+where the rule fired. Each CWE's `sources` records "codeql".
+"""
 import ast
 import logging
 

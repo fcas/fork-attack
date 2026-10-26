@@ -1,0 +1,6 @@
+// Full reachability-verdict breakdown of the Semgrep SSC findings (Table tab:reachability_full).
+FOR d IN semgrep_rules
+    COLLECT reachability = d.reachability
+    WITH COUNT INTO total
+    SORT total DESC
+    RETURN { reachability, total }

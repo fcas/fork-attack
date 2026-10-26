@@ -1,0 +1,341 @@
+{
+ "reachability_tests": {
+  "A_reachable_vs_always_reachable": {
+   "severity": {
+    "test": "FFH",
+    "n": 214,
+    "p": 0.5659,
+    "cramers_v": 0.07,
+    "rows": [
+     "always reachable",
+     "reachable"
+    ],
+    "cols": [
+     "critical",
+     "high",
+     "medium"
+    ],
+    "table": [
+     [
+      9,
+      66,
+      33
+     ],
+     [
+      8,
+      72,
+      26
+     ]
+    ]
+   },
+   "attack_vector_distinct_cves": {
+    "test": "FFH",
+    "n": 99,
+    "p": 0.7801,
+    "cramers_v": 0.05,
+    "rows": [
+     "always reachable",
+     "reachable"
+    ],
+    "cols": [
+     "L",
+     "N"
+    ],
+    "table": [
+     [
+      6,
+      40
+     ],
+     [
+      9,
+      44
+     ]
+    ]
+   },
+   "cve_age_days": {
+    "test": "Mann-Whitney",
+    "n": 202,
+    "p": 2.9e-07,
+    "rank_biserial_r": 0.42,
+    "medians": [
+     148.0,
+     1117.0
+    ]
+   },
+   "epss": {
+    "test": "Mann-Whitney",
+    "n": 203,
+    "p": 0.00081,
+    "rank_biserial_r": 0.27,
+    "medians": [
+     0.00476,
+     0.00654
+    ]
+   }
+  },
+  "B_confirmed_vs_unreachable": {
+   "severity": {
+    "test": "FFH",
+    "n": 960,
+    "p": 0.0,
+    "cramers_v": 0.24,
+    "rows": [
+     "confirmed",
+     "unreachable"
+    ],
+    "cols": [
+     "critical",
+     "high",
+     "low",
+     "medium"
+    ],
+    "table": [
+     [
+      17,
+      138,
+      0,
+      59
+     ],
+     [
+      80,
+      595,
+      6,
+      65
+     ]
+    ]
+   },
+   "attack_vector": {
+    "test": "FFH",
+    "n": 925,
+    "p": 0.0007,
+    "cramers_v": 0.13,
+    "rows": [
+     "confirmed",
+     "unreachable"
+    ],
+    "cols": [
+     "A",
+     "L",
+     "N"
+    ],
+    "table": [
+     [
+      0,
+      29,
+      163
+     ],
+     [
+      4,
+      212,
+      517
+     ]
+    ]
+   },
+   "cve_age_days": {
+    "test": "Mann-Whitney",
+    "n": 941,
+    "p": 5.9e-30,
+    "rank_biserial_r": 0.52,
+    "medians": [
+     514.0,
+     1548.0
+    ]
+   },
+   "epss": {
+    "test": "Mann-Whitney",
+    "n": 942,
+    "p": 0.13,
+    "rank_biserial_r": 0.07,
+    "medians": [
+     0.00555,
+     0.00692
+    ]
+   }
+  },
+  "C_confirmed_attack_vector_x_severity": {
+   "test": "FFH",
+   "n": 192,
+   "p": 0.3269,
+   "cramers_v": 0.11,
+   "rows": [
+    "critical",
+    "high",
+    "medium"
+   ],
+   "cols": [
+    "L",
+    "N"
+   ],
+   "table": [
+    [
+     0,
+     12
+    ],
+    [
+     21,
+     106
+    ],
+    [
+     8,
+     45
+    ]
+   ]
+  }
+ },
+ "cascade": {
+  "dependabot_alerts": 6496,
+  "repositories_with_alerts": 57,
+  "cves": 1035,
+  "cves_in_2plus_repos": 746,
+  "cves_in_5plus_repos": 350,
+  "cves_in_10plus_repos": 31,
+  "widest_cve": {
+   "cve": "CVE-2025-3000",
+   "repos": 20,
+   "packages": [
+    "torch"
+   ]
+  },
+  "top_packages": {
+   "pytest": 20,
+   "torch": 20,
+   "setuptools": 18,
+   "pillow": 15,
+   "requests": 12
+  },
+  "repositories_covered_by_top_packages": 40,
+  "reachable_cves": 104,
+  "reachable_cves_in_2plus_repos": 49,
+  "max_repos_per_reachable_cve": 7
+ },
+ "centrality": {
+  "C3a_package_repos_vs_cves": {
+   "n": 136,
+   "rho": 0.51,
+   "p": 2.7e-10
+  },
+  "C3b_downloads_vs_dependency_findings": {
+   "n": 148,
+   "rho": -0.04,
+   "p": 0.64
+  },
+  "C3b_downloads_vs_reachable_findings": {
+   "n": 148,
+   "rho": -0.01,
+   "p": 0.92
+  },
+  "C3b_dependents_vs_dependency_findings": {
+   "n": 134,
+   "rho": -0.06,
+   "p": 0.5
+  },
+  "C3b_dependents_vs_reachable_findings": {
+   "n": 134,
+   "rho": -0.0,
+   "p": 1.0
+  }
+ },
+ "maintainer_behavior": {
+  "window": [
+   "2024-08-16",
+   "2026-08-16"
+  ],
+  "collected_on": "2026-10-23",
+  "repositories_declaring_dependencies": 148,
+  "with_dependabot_prs": 54,
+  "dependabot_prs": 3309,
+  "median_merge_rate": 0.56,
+  "median_days_to_merge": 0.8,
+  "P5_exposure_users_vs_non_users": {
+   "n": [
+    54,
+    94
+   ],
+   "median_exposure": [
+    0.0,
+    0.0
+   ],
+   "p": 0.65,
+   "rank_biserial_r": 0.04
+  },
+  "P5_merge_rate_vs_exposure": {
+   "n": 54,
+   "rho": -0.44,
+   "p": 0.00087
+  },
+  "P5_days_to_merge_vs_exposure": {
+   "n": 43,
+   "rho": -0.01,
+   "p": 0.95
+  },
+  "capacity_contributors_vs_merge_rate": {
+   "n": 48,
+   "rho": -0.03,
+   "p": 0.82
+  },
+  "capacity_active_vs_uses_dependabot": {
+   "table_active_inactive_x_users_nonusers": [
+    [
+     41,
+     33
+    ],
+    [
+     7,
+     53
+    ]
+   ],
+   "fisher_p": 9e-08
+  }
+ },
+ "complexity": {
+  "C1_deps_vs_dependency_findings": {
+   "n": 148,
+   "rho": 0.37,
+   "p": 3.4e-06
+  },
+  "C1_median_deps": {
+   "with_findings": {
+    "n": 55,
+    "median": 17
+   },
+   "without_findings": {
+    "n": 93,
+    "median": 8
+   }
+  },
+  "C2_loc_vs_code_findings": {
+   "n": 273,
+   "rho": 0.57,
+   "p": 2.9e-25
+  },
+  "C2_loc_vs_findings_per_kloc": {
+   "n": 273,
+   "rho": 0.03,
+   "p": 0.67
+  }
+ },
+ "library_assessment": {
+  "libraries": 273,
+  "with_reachable_cves": 36,
+  "reachable_cve_rows": 206,
+  "verdicts": {
+   "lower": 65,
+   "monitor": 186,
+   "mitigate": 22
+  },
+  "mitigate_without_channel": 21,
+  "mitigate_inactive_or_archived": 12,
+  "examples": {
+   "evidentlyai/evidently": {
+    "ssc_findings": 52,
+    "reachable_cves": 7,
+    "verdict": "mitigate"
+   },
+   "ray-project/ray": {
+    "ssc_findings": 177,
+    "reachable_cves": 18,
+    "verdict": "monitor"
+   }
+  }
+ }
+}

@@ -1,18 +1,17 @@
-"""
-Syncs each local clone under BASE_DIR with its upstream repository, then
-pushes the result to the fork on GitHub ($GITHUB_OWNER/<repo>).
+"""Syncs each local fork clone with its upstream repository and pushes it to the fork on GitHub.
 
-Each fork's `.github/workflows` and `.github/dependabot.yml` hold our own CI
-config (see estige.py's add_ymls), separate from whatever CI config the
-upstream repo keeps at the same paths. GitHub's own "Sync fork" API
-(`merge-upstream`) has no way to express "merge everything except keep my
-version of these paths", so it reports a conflict whenever upstream has
-touched `.github/*`. This script performs the merge locally instead,
-resolving any conflict under `.github/` in favor of our own version and
-treating a conflict anywhere else as unresolved (skipped, not guessed at).
+The clones are under FORKS_DIR, and the forks belong to GITHUB_OWNER
+($GITHUB_OWNER/<repo>). Each fork's `.github/workflows` and
+`.github/dependabot.yml` hold this study's own CI configuration (see
+estige.py's add_ymls), separate from whatever the upstream repository keeps at
+the same paths. GitHub's "Sync fork" API (`merge-upstream`) cannot merge
+everything except these paths, so it reports a conflict whenever the upstream
+has changed `.github/*`. This script merges locally instead: conflicts under
+`.github/` are resolved in favor of this study's version, and a conflict
+anywhere else is left unresolved (the repository is skipped, not guessed at).
 
 Usage:
-    poetry run python3 -m fork_attack.sync_forks
+    FORKS_DIR=../forks GITHUB_OWNER=... python -m fork_attack.sync_forks
 """
 import csv
 import logging

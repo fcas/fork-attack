@@ -1,3 +1,4 @@
+"""Loads the 273 corpus repositories (settings.py) as the `repositories` nodes of the CKG."""
 import logging
 
 from fork_attack.knowledge_graph.fork_attack_graph import ForkAttackGraph

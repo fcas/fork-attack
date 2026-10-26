@@ -1,3 +1,9 @@
+"""Enriches the CVE nodes of the CKG with their NVD metadata.
+
+Reads data/<date>/nvd_cpes.json and adds to each CVE already in the graph its
+CVSS metrics, status, publication and modification dates, weaknesses, and
+references.
+"""
 import logging
 import json
 

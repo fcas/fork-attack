@@ -1,3 +1,9 @@
+"""Loads the NVD CPEs into the CKG (cpes, cve_cpe).
+
+Reads data/<date>/nvd_cpes.json and links each CVE already in the graph to the
+CPEs of the products it affects. CPE strings are sanitized into valid ArangoDB
+keys, and the original string is kept in `criteria`.
+"""
 import logging
 import json
 import re
@@ -13,17 +19,18 @@ cves = fa.db.collection("cves")
 cpes = fa.db.collection("cpes")
 cve_cpe = fa.graph.edge_collection("cve_cpe")
 
-# Caracteres permitidos em uma chave de documento do ArangoDB.
+# Characters allowed in an ArangoDB document key:
 # https://docs.arangodb.com/stable/concepts/data-structure/documents/#document-keys
 _INVALID_KEY_CHARS = re.compile(r"[^A-Za-z0-9_\-:.@()+,=;$!*']")
 
 
 def sanitize_key(criteria):
-    """
-    Strings CPE 2.3 podem conter caracteres não permitidos como chave de
-    documento no ArangoDB (ex: "/" em "erlang/otp", ou o escape "\\&" em
-    "storage_node\\&_hci"). Substitui qualquer caractere fora do conjunto
-    permitido, preservando o valor original no campo `criteria`.
+    """Turns a CPE 2.3 string into a valid ArangoDB document key.
+
+    CPE strings can contain characters that a document key does not allow
+    (e.g., "/" in "erlang/otp", or the escape "\\&" in "storage_node\\&_hci").
+    Every such character is replaced by "_"; the original string is kept in the
+    node's `criteria` field.
     """
     return _INVALID_KEY_CHARS.sub("_", criteria)
 

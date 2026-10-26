@@ -1,10 +1,22 @@
+"""Forks the corpus repositories and collects their CodeQL and Dependabot alerts.
+
+Estige (Styx) is the river of invulnerability in Greek mythology: the script
+checks whether the repositories listed in settings.py are as invulnerable as
+they seem. For each repository whose third field in settings.py is True, it
+forks the repository to the token's account, clones the fork into forks/
+(next to this project's directory), and pushes this project's .github/
+configuration (CodeQL, Dependabot, and Semgrep). For every repository, it then
+downloads the fork's code-scanning and Dependabot alerts into
+data/<date>/<repo>_code_analysis.json and <repo>_dependabot_alerts.json, and
+writes the combined code_analysis_result.csv and dependabot_result.csv.
+
+First stage of scan.py; needs GITHUB_TOKEN and GITHUB_OWNER.
+"""
 import json
 import logging
 import os
 import shutil
 import subprocess
-from datetime import date
-from distutils.dir_util import copy_tree
 from pathlib import Path
 
 import git
@@ -14,6 +26,7 @@ from git import GitCommandError
 from github import Github, UnknownObjectException
 
 from settings import repositories, OWNER
+from utils import DATA_DIR, extraction_date
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -68,9 +81,9 @@ def extract_data(url, payload, repo_name):
 
 
 def dump_data(code_analysis_data, dependabot_data, repo_name):
-    now = date.today()
-    code_analysis_filename = f'{now}/{repo_name}_code_analysis.json'
-    dependabot_alerts_filename = f'{now}/{repo_name}_dependabot_alerts.json'
+    now = extraction_date()
+    code_analysis_filename = f'{DATA_DIR}/{now}/{repo_name}_code_analysis.json'
+    dependabot_alerts_filename = f'{DATA_DIR}/{now}/{repo_name}_dependabot_alerts.json'
     os.makedirs(os.path.dirname(code_analysis_filename), exist_ok=True)
     os.makedirs(os.path.dirname(dependabot_alerts_filename), exist_ok=True)
     with open(code_analysis_filename, 'w', encoding='utf-8') as f:
@@ -90,7 +103,7 @@ def add_ymls(local_repo_path, branch):
                 local_repo.git.rm("--force", ['.github/workflows'], r=True)
             if os.path.isdir(f'{local_repo_path}/.github/actions'):
                 local_repo.git.rm("--force", ['.github/actions'], r=True)
-            copy_tree(files, f'{local_repo_path}/.github')
+            shutil.copytree(files, f'{local_repo_path}/.github', dirs_exist_ok=True)
             local_repo.git.add("--force", local_repo_path)
             local_repo.git.push('--force', 'origin', branch)
             local_repo.git.commit('-m', "fork attack added files")
@@ -147,23 +160,21 @@ def fork(branch, clone, repo_name_str, repo_owner):
             local_repo = git.Repo.clone_from(repo_to_clone, path_to_clone, branch=branch)
             git.Repo.create_remote(local_repo, "upstream", remote)
             add_ymls(path_to_clone, branch)
-            ensure_manifest_at_root(path_to_clone, branch)
         except GitCommandError:
             branch = "main"
             local_repo = git.Repo.clone_from(repo_to_clone, path_to_clone, branch=branch)
             git.Repo.create_remote(local_repo, "upstream", remote)
             add_ymls(path_to_clone, branch)
-            ensure_manifest_at_root(path_to_clone, branch)
 
 
 def main():
     attack()
     # Same convention as dump_data(): consolidated outputs are persisted inside
     # the dated directory holding the raw per-repo extraction they summarize.
-    extraction_date = date.today()
-    os.makedirs(str(extraction_date), exist_ok=True)
-    code_analysis_result.to_csv(f"{extraction_date}/code_analysis_result.csv")
-    dependabot_result.to_csv(f"{extraction_date}/dependabot_result.csv")
+    out_dir = f"{DATA_DIR}/{extraction_date()}"
+    os.makedirs(out_dir, exist_ok=True)
+    code_analysis_result.to_csv(f"{out_dir}/code_analysis_result.csv")
+    dependabot_result.to_csv(f"{out_dir}/dependabot_result.csv")
 
 
 if __name__ == '__main__':

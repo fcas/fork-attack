@@ -1,3 +1,9 @@
+"""Loads the MITRE ATT&CK techniques into the CKG (attack_techniques, capec_attack).
+
+Reads data/<date>/attack.json and capec.json and loads only the techniques that
+a CAPEC pattern already in the graph maps to, linking each pattern to its
+techniques.
+"""
 import logging
 import json
 

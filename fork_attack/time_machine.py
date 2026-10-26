@@ -1,3 +1,15 @@
+"""Maps each CWE and CVE relation back to the repositories and libraries that triggered it.
+
+Re-applies the loaders' filters to the raw alerts (open; pip ecosystem for
+Dependabot; Python and this study's CodeQL workflow for CodeQL; provenance) and
+adds to cve_definitions.csv the vulnerable libraries and repositories of each
+CWE (Dependabot), and to cwe_definitions.csv the repositories of each CWE
+(CodeQL). Writes *_definitions_lib.csv, which graph_cwe_levels.py loads, and
+their aggregates, including all_definitions_agg_libs.csv, from which the CWE
+level tables are built.
+
+Last stage of scan.py.
+"""
 import os
 from pathlib import Path
 

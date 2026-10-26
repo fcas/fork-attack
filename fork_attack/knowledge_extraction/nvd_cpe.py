@@ -1,11 +1,22 @@
+"""Fetches from the NVD API the record of every CVE already in the CKG.
+
+For each CVE in the `cves` collection, keeps the CPEs of the vulnerable
+products, the CVSS metrics (v3.1, falling back to v3.0 and v2), the weaknesses,
+references, status, and publication and modification dates, and writes them to
+data/<date>/nvd_cpes.json, which graph_cpe.py and graph_cve_metadata.py load.
+NVD_API_KEY, when set, raises the request rate the script allows itself.
+
+Usage:
+    python -m fork_attack.knowledge_extraction.nvd_cpe
+"""
 import os
 import requests
 import json
 import logging
 import time
-from datetime import date
 
 from fork_attack.knowledge_graph.fork_attack_graph import ForkAttackGraph
+from fork_attack.utils import DATA_DIR, extraction_date
 
 logging.basicConfig(
     level=logging.INFO,
@@ -16,20 +27,16 @@ logger = logging.getLogger(__name__)
 
 
 def get_cve_ids():
-    """
-    Recupera os identificadores de CVE já presentes no grafo de conhecimento
-    (coleção `cves`), para os quais buscaremos as entradas CPE correspondentes.
-    """
+    """Returns the identifiers of the CVEs already in the knowledge graph (`cves` collection)."""
     fa = ForkAttackGraph()
     cves = fa.db.collection("cves")
     return [doc["_key"] for doc in cves.all() if doc["_key"].startswith("CVE-")]
 
 
 def _extract_cvss(cve_data):
-    """
-    Extrai as métricas CVSS (v3.1 preferencial, com fallback para v3.0 e v2)
-    já presentes na mesma resposta da API usada para CPE, sem custo de
-    requisição adicional.
+    """Extracts the CVSS metrics (v3.1, falling back to v3.0 and v2) from an NVD CVE record.
+
+    They come in the same response as the CPEs, so no extra request is needed.
     """
     metrics = cve_data.get("metrics", {})
     for key in ("cvssMetricV31", "cvssMetricV30", "cvssMetricV2"):
@@ -60,17 +67,17 @@ def _extract_references(cve_data):
 
 
 def fetch_and_save_cpes(output_file=None):
-    """
-    Consulta a API 2.0 do NVD (https://nvd.nist.gov/developers/vulnerabilities)
-    para cada CVE já coletado, extraindo as entradas CPE (Common Platform
-    Enumeration) associadas via `configurations[].nodes[].cpeMatch[]`, bem
-    como métricas CVSS, referências, status e datas já presentes na mesma
-    resposta, sem custo de requisição adicional.
+    """Queries the NVD API 2.0 (https://nvd.nist.gov/developers/vulnerabilities) for every CVE in the graph.
+
+    Extracts the CPEs (Common Platform Enumeration) of the vulnerable products from
+    `configurations[].nodes[].cpeMatch[]`, together with the CVSS metrics,
+    weaknesses, references, status, and dates of the same response, and writes
+    them to `output_file` (default: data/<date>/nvd_cpes.json).
     """
     # Persisted under today's date, the raw extraction date, following the same
     # convention as the per-repo Dependabot/CodeQL dumps in data/<date>/.
     if output_file is None:
-        output_file = f"data/{date.today()}/nvd_cpes.json"
+        output_file = f"{DATA_DIR}/{extraction_date()}/nvd_cpes.json"
 
     base_url = "https://services.nvd.nist.gov/rest/json/cves/2.0"
 
@@ -82,7 +89,7 @@ def fetch_and_save_cpes(output_file=None):
     if api_key:
         headers["apiKey"] = api_key
 
-    # Sem API key: 5 requisições / 30s. Com API key: 50 requisições / 30s.
+    # NVD rate limits: 5 requests per 30 s without an API key, 50 with one.
     # https://nvd.nist.gov/developers/start-here
     delay = 0.7 if api_key else 6.5
 

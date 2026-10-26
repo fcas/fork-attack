@@ -1,36 +1,42 @@
+"""Runs the raw-data pipeline of the study, stage by stage.
+
+estige.py (forks and CodeQL/Dependabot alerts), reachability.py (Semgrep Supply
+Chain and Code findings), analysis.py (summaries by severity), scrap.py (CWE
+relations from MITRE), and time_machine.py (CWEs and CVEs mapped to
+repositories and libraries). docker/entrypoint.sh (MODE=pipeline) then fetches
+the NVD, CAPEC, and ATT&CK data and loads the graph.
+
+Usage:
+    cd fork_attack && python scan.py
+"""
 import typer
 from estige import main as estige_run
-from reachability import fetch_and_save_findings, fetch_and_save_sast_findings
+from fork_attack.knowledge_extraction.reachability import fetch_and_save_findings, fetch_and_save_sast_findings
 from analysis import main as analysis_run
-from scrap import main as scrap_run
+from fork_attack.knowledge_extraction.scrap import main as scrap_run
 from time_machine import main as time_machine_run
 
 
 def main():
-    # Estige é o rio da invulnerabilidade na mitologia Grega. Este scrip varre
-    # os repositórios listados no arquivo settings.py para verificar se de
-    # fato estão invulneráveis, para isso, todos os repos são bifurcados
-    # e parametrizados para executar análise estática usando CodeQL e Dependabot.
-    # O resultado da análise estática é armazenado no diretório /data.
+    # Forks the repositories of settings.py, configures CodeQL, Dependabot, and
+    # Semgrep on each fork, and stores the CodeQL and Dependabot alerts in data/.
     estige_run()
-    # Semgrep Supply Chain roda por fora do GitHub Actions (API própria da
-    # Semgrep), então precisa ser buscado explicitamente aqui -- analysis.py/
-    # scrap.py/time_machine.py só devem processar depois que as três fontes
-    # (Dependabot, CodeQL, Semgrep) já estiverem coletadas para a mesma data.
+    # Semgrep's findings come from Semgrep's own API, not from GitHub's alerts,
+    # so they are fetched explicitly here; the later stages must only run once
+    # all three sources (Dependabot, CodeQL, Semgrep) are collected for the
+    # same date.
     fetch_and_save_findings()
-    # Semgrep Code's SAST findings are used only for the hard-coded-secrets
-    # use case (Section "Semgrep SAST Findings"), same rationale as above:
-    # fetched here via Semgrep's own API, not GitHub Actions.
+    # Semgrep Code's SAST findings, used for the hard-coded credentials
+    # (article, Section "Exposed Credentials"), come from the same API.
     fetch_and_save_sast_findings()
-    # Os arquivos brutos do /data são sumarizados por severidade, gerando as
-    # listas de CWE/CVE (code_analysis_cwe_*.csv, dependabot_cve_*.csv) que
-    # o scrap.py precisa como entrada -- por isso corre antes dele.
+    # Summarizes the raw alerts by severity into the CWE and CVE lists
+    # (code_analysis_cwe_*.csv, dependabot_cve_*.csv) that scrap.py reads.
     analysis_run()
-    # A partir dessas listas, os relacionamentos internos dos CWEs (hierarquia
-    # ChildOf/ParentOf/etc.) são obtidos raspando cwe.mitre.org.
+    # Retrieves the relations of each listed CWE (ChildOf, ParentOf, etc.)
+    # from cwe.mitre.org.
     scrap_run()
-    # Por último, o time_machine.py faz uma análise retroativa para mapear
-    # os resultados das análises com as bibliotecas e repositórios parametrizados.
+    # Maps each CWE and CVE relation back to the repositories and libraries
+    # that triggered it.
     time_machine_run()
 
 

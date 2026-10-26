@@ -1,0 +1,16 @@
+// CVE age at detection (CVE published date to the collection date, bind @collected = "2026-08-16"), bucketed, for confirmed-reachable findings (Table tab:cve_age).
+// The finding's created_at is not used: it records when Semgrep first saw the finding on the fork, which for findings open since an earlier scan predates this collection.
+FOR d IN semgrep_rules
+    FILTER d.reachability IN ["reachable", "always reachable"]
+    FOR cve IN 1..1 OUTBOUND d semgrep_rules_cves
+        FILTER cve.published != null
+        LET age_days = DATE_DIFF(cve.published, @collected, "days")
+        COLLECT bucket = (
+            age_days < 30 ? "<30d" :
+            age_days < 90 ? "30-90d" :
+            age_days < 365 ? "90d-1y" :
+            age_days < 1095 ? "1-3y" :
+            age_days < 1825 ? "3-5y" : ">5y"
+        )
+        WITH COUNT INTO total
+        RETURN { bucket, total }

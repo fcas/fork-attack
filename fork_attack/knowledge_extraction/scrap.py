@@ -1,3 +1,15 @@
+"""Retrieves from cwe.mitre.org the relations of every CWE found in an extraction.
+
+For each CWE in analysis.py's lists (code_analysis_cwe_*.csv and
+dependabot_cve_*.csv), scrapes its MITRE definition page for the related
+entries (ChildOf, ParentOf, MemberOf, PeerOf, CanFollow, CanPrecede), each with
+its abstraction level, plus a "Self" row with the CWE's own level, and keeps the
+CWE's number of alerts. Writes cwe_definitions.csv and cve_definitions.csv
+(one row per relation), their *_agg.csv aggregates, and all_definitions_agg.csv.
+
+Run by scan.py after analysis.py, from inside fork_attack/ (it uses relative
+../data paths).
+"""
 import glob
 import re
 import threading

@@ -1,9 +1,18 @@
+"""Downloads the MITRE ATT&CK Enterprise techniques into data/<date>/attack.json.
+
+Parses the official STIX bundle and keeps each technique that is neither
+revoked nor deprecated, with its name, description, tactics, platforms, and
+whether it is a sub-technique. graph_attack.py loads them into the CKG.
+
+Usage:
+    python -m fork_attack.knowledge_extraction.attack
+"""
 import json
 import logging
 import os
-from datetime import date
 
 import requests
+from fork_attack.utils import DATA_DIR, extraction_date
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s', datefmt='%Y-%m-%d %H:%M:%S')
 logger = logging.getLogger(__name__)
@@ -57,7 +66,7 @@ def fetch_and_save_attack(output_file=None):
     # Persisted under today's date, the raw extraction date, following the same
     # convention as the per-repo Dependabot/CodeQL dumps in data/<date>/.
     if output_file is None:
-        output_file = f"data/{date.today()}/attack.json"
+        output_file = f"{DATA_DIR}/{extraction_date()}/attack.json"
 
     logger.info(f"Downloading MITRE ATT&CK Enterprise bundle from {ATTACK_STIX_URL}...")
     bundle = download_attack_bundle()

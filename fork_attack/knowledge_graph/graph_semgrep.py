@@ -1,11 +1,20 @@
+"""Loads the Semgrep Supply Chain findings into the CKG (semgrep_rules and their edges).
+
+Reads data/<date>/semgrep_findings.json and keeps the open findings on PyPI
+dependencies whose manifest still exists in the fork (has_provenance). Each
+finding becomes a semgrep_rules node with its reachability verdict, linked to
+the commit where it was found and to its CVE, CWEs, and OWASP categories, and
+its repository is linked to the vulnerable dependency. CVEs, CWEs, and
+advisories missing from the graph are created, each CVE receives Semgrep's EPSS
+score, and their `sources` record "semgrep ssc".
+"""
 import ast
 import logging
 import json
 import urllib.parse
 
 from fork_attack.knowledge_graph.fork_attack_graph import ForkAttackGraph
-from fork_attack.settings import OWNER
-from fork_attack.utils import upsert_edge, canonical_repo_name, is_known_repo, extraction_date, has_provenance, add_source
+from fork_attack.utils import upsert_edge, canonical_repo_name, is_known_repo, extraction_date, has_provenance, add_source, repo_short_name, normalize_package_name
 
 logger = logging.getLogger(__name__)
 
@@ -38,9 +47,9 @@ cwe_commits = fa.graph.edge_collection("cwe_commits")
 ALLOWED_ECOSYSTEM = "pypi"
 
 def extract_commit_sha(url):
-    """
-    Extrai o commit SHA a partir de uma URL do GitHub.
-    Exemplo: https://github.com/user/repo/blob/3f3011585669c1e49076bb3f6fffe2c18b02cd16/...
+    """Extracts the commit SHA from a GitHub file URL.
+
+    Example: https://github.com/user/repo/blob/3f3011585669c1e49076bb3f6fffe2c18b02cd16/...
     """
     if not url:
         return None
@@ -97,7 +106,7 @@ def load_semgrep_data():
             # an earlier iteration, still visible under this study's own GitHub account) --
             # reject those before anything gets inserted.
             repo_info = item.get("repository", {})
-            repo_name_raw = repo_info.get("name", "").replace(f"{OWNER}/", "")
+            repo_name_raw = repo_short_name(repo_info.get("name", ""))
             if not is_known_repo(repo_name_raw):
                 skipped_unknown_repo += 1
                 continue
@@ -167,7 +176,7 @@ def load_semgrep_data():
                         "_to": f"{commits.name}/{commit_sha}"
                     })
 
-            dependency_name = item.get("found_dependency", {}).get("package")
+            dependency_name = normalize_package_name(item.get("found_dependency", {}).get("package"))
             if dependency_name and not dependencies.has(dependency_name):
                 dependencies.insert({"_key": dependency_name})
 
@@ -328,6 +337,5 @@ def load_semgrep_data():
     logger.info(f"{skipped_no_provenance} findings sem provenance (arquivo não existe no HEAD atual) foram ignorados.")
 
 if __name__ == '__main__':
-    # Opcional: configurar log se for rodar standalone
     logging.basicConfig(level=logging.INFO)
     load_semgrep_data()

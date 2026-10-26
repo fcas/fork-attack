@@ -1,0 +1,8 @@
+// Most frequent CWEs among confirmed-reachable findings and the repositories associated with each (Table tab:reachable_cwe).
+FOR d IN semgrep_rules
+    FILTER d.reachability IN ["reachable", "always reachable"]
+    FOR cwe IN 1..1 OUTBOUND d semgrep_rules_cwes
+        COLLECT id = cwe._key INTO groups
+        LET repos = UNIQUE(groups[*].d.repository.name)
+        SORT LENGTH(groups) DESC
+        RETURN { id, total: LENGTH(groups), repos }

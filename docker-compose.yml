@@ -1,0 +1,62 @@
+# Rebuild the CKG from the frozen dataset and check it against the article's
+# numbers (default, MODE=ckg; no credentials needed):
+#
+#   docker compose up --build --abort-on-container-exit --exit-code-from ckg
+#
+# Re-run the whole study under your own GitHub account (MODE=pipeline):
+#
+#   MODE=pipeline DATA_ACCESS=rw GITHUB_OWNER=<user> GITHUB_TOKEN=<token> \
+#   SEMGREP_TOKEN=<token> SEMGREP_DEPLOYMENT_SLUG=<slug> \
+#   docker compose up --build --abort-on-container-exit --exit-code-from ckg
+#
+# See docker/entrypoint.sh for what each mode runs. Figures are written to
+# ./out; the graph stays browsable at http://localhost:${ARANGO_PORT:-8530}
+# (user root) while `arangodb` runs.
+name: fork-attack
+
+services:
+  arangodb:
+    # Same ArangoDB build the study used, pinned by digest.
+    image: arangodb/enterprise:3.12.5.2@sha256:cafb86358565e19590f0b0173617f4dc3502cc9357b1e6f5bbdc990d02617014
+    environment:
+      ARANGO_ROOT_PASSWORD: ${ARANGO_PASSWORD:-openSesame}
+    ports:
+      - "${ARANGO_PORT:-8530}:8529"
+    healthcheck:
+      # BusyBox wget (Alpine): credentials go in the URL, and 127.0.0.1
+      # rather than localhost, which resolves to ::1 while arangod listens on IPv4
+      test: ["CMD-SHELL", "wget -q -O /dev/null \"http://root:$$ARANGO_ROOT_PASSWORD@127.0.0.1:8529/_api/version\""]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    volumes:
+      - arangodb-data:/var/lib/arangodb3
+
+  ckg:
+    build:
+      context: .
+      args:
+        GITHUB_OWNER: ${GITHUB_OWNER:-}
+    depends_on:
+      arangodb:
+        condition: service_healthy
+    environment:
+      MODE: ${MODE:-ckg}
+      ARANGO_HOST: http://arangodb:8529
+      ARANGO_USERNAME: root
+      ARANGO_PASSWORD: ${ARANGO_PASSWORD:-openSesame}
+      # Only used by MODE=pipeline
+      GITHUB_OWNER: ${GITHUB_OWNER:-}
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+      SEMGREP_TOKEN: ${SEMGREP_TOKEN:-}
+      SEMGREP_DEPLOYMENT_SLUG: ${SEMGREP_DEPLOYMENT_SLUG:-}
+      NVD_API_KEY: ${NVD_API_KEY:-}
+      EXTRACTION_DATE: ${EXTRACTION_DATE:-}
+    volumes:
+      # Read-only unless re-running the pipeline (DATA_ACCESS=rw), so the
+      # frozen dataset cannot be modified by a graph rebuild.
+      - ./data:/app/data:${DATA_ACCESS:-ro}
+      - ./out:/app/out
+
+volumes:
+  arangodb-data:

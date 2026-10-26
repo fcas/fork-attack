@@ -1,9 +1,23 @@
+"""Fetches this study's Semgrep findings through the Semgrep API.
+
+fetch_and_save_findings() pages through the Semgrep Supply Chain findings
+(issue_type=sca) of the deployment SEMGREP_DEPLOYMENT_SLUG, which carry the
+reachability verdicts, into data/<date>/semgrep_findings.json;
+fetch_and_save_sast_findings() does the same for Semgrep Code
+(issue_type=sast) into semgrep_sast_findings.json. Needs SEMGREP_TOKEN (or
+SEMGREP_APP_TOKEN). Semgrep's findings are not exposed by GitHub's alert APIs,
+so scan.py calls both functions explicitly.
+
+Usage:
+    python -m fork_attack.knowledge_extraction.reachability
+"""
 import os
 import requests
 import json
 import logging
 import time
-from datetime import date
+
+from fork_attack.utils import DATA_DIR, extraction_date
 
 logging.basicConfig(
     level=logging.INFO,
@@ -16,7 +30,7 @@ def fetch_and_save_findings(output_file=None):
     # Persisted under today's date, the raw extraction date, following the same
     # convention as the per-repo Dependabot/CodeQL dumps in data/<date>/.
     if output_file is None:
-        output_file = f"data/{date.today()}/semgrep_findings.json"
+        output_file = f"{DATA_DIR}/{extraction_date()}/semgrep_findings.json"
 
     base_url = f"https://semgrep.dev/api/v1/deployments/{os.environ['SEMGREP_DEPLOYMENT_SLUG']}/findings"
 
@@ -34,11 +48,11 @@ def fetch_and_save_findings(output_file=None):
         'Content-Type': 'application/json'
     }
 
-    # Configuração Inicial (Offset Strategy)
+    # Page-number pagination
     params = {
         "issue_type": "sca",
-        "page": 0,        # Página inicial
-        "page_size": 100  # Itens por página
+        "page": 0,        # first page
+        "page_size": 100  # findings per page
     }
 
     all_findings = []
@@ -58,20 +72,17 @@ def fetch_and_save_findings(output_file=None):
             current_findings = data.get('findings', [])
             count = len(current_findings)
 
-            # Lógica de Parada (Offset):
-            # Se a lista vier vazia, significa que acabaram as páginas.
+            # An empty page means there are no more findings.
             if count == 0:
                 logger.info(f"Página {current_page} retornou 0 itens. Paginação finalizada.")
                 break
 
-            # Acumula os resultados
             all_findings.extend(current_findings)
             logger.info(f"Página {current_page} processada. {count} itens recebidos. Total acumulado: {len(all_findings)}")
 
-            # Incrementa para a próxima página
             params['page'] += 1
 
-            # Opcional: Pausa para evitar rate limit
+            # Short pause to stay under the API rate limit
             time.sleep(0.2)
 
         logger.info(f"Escrevendo {len(all_findings)} findings no arquivo '{output_file}'...")
@@ -94,7 +105,7 @@ def fetch_and_save_sast_findings(output_file=None):
     Semgrep Code's SAST findings, used in this study only for the hard-coded
     credentials use case (Section "Semgrep SAST Findings")."""
     if output_file is None:
-        output_file = f"data/{date.today()}/semgrep_sast_findings.json"
+        output_file = f"{DATA_DIR}/{extraction_date()}/semgrep_sast_findings.json"
 
     base_url = f"https://semgrep.dev/api/v1/deployments/{os.environ['SEMGREP_DEPLOYMENT_SLUG']}/findings"
 

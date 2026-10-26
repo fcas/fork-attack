@@ -1,0 +1,12 @@
+// ATT&CK techniques reachable from the 214 confirmed-reachable Semgrep SSC findings via cwe_capec and capec_attack (Table tab:reachable_attack).
+FOR d IN semgrep_rules
+    FILTER d.reachability IN ["reachable", "always reachable"]
+    FOR cwe IN 1..1 OUTBOUND d semgrep_rules_cwes
+        FOR capec IN 1..1 INBOUND cwe cwe_capec
+            FOR t IN 1..1 OUTBOUND capec capec_attack
+                COLLECT technique = t._key, name = t.name
+                INTO groups
+                LET findings = UNIQUE(groups[*].d._key)
+                LET repos = UNIQUE(groups[*].d.repository.name)
+                SORT LENGTH(findings) DESC, technique ASC
+                RETURN { technique, name, total: LENGTH(findings), repos }

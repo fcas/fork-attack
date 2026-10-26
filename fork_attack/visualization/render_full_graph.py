@@ -1,13 +1,13 @@
-"""Renders the full cybersecurity knowledge graph as a force-directed layout
-(nodes colored by collection, legend, node/edge count header), matching the
-style used for the article's `images/ckg_full_graph_v*.png` figure. Re-run
-this any time the graph's node/edge counts change enough to warrant a fresh
-figure (e.g. after a source's ingestion scope changes).
+"""Renders the full CKG as a force-directed layout, in the style of the article's figure.
+
+Nodes are colored by collection, with a legend and a header with the node and
+edge counts, as in the article's `images/ckg_full_graph_v*.png`. Re-run it
+whenever the graph's counts change enough to warrant a new figure (e.g., after
+a change in a source's ingestion scope).
 
 Usage:
-    cd fork-attack && ARANGO_USERNAME=root ARANGO_PASSWORD=<pw> \
-        .venv/bin/python3 -m fork_attack.visualization.render_full_graph \
-        [output_path]
+    export ARANGO_USERNAME=root ARANGO_PASSWORD=<password>
+    python -m fork_attack.visualization.render_full_graph [output_path]
 """
 import sys
 
@@ -54,7 +54,7 @@ def render(output_path):
 
     total_nodes = 0
     for col, label, color in COLLECTIONS:
-        keys = list(db.aql.execute(f"FOR d IN {col} RETURN d._id"))
+        keys = list(db.aql.execute(f"FOR d IN {col} SORT d._id RETURN d._id"))
         for k in keys:
             G.add_node(k)
             node_colors[k] = color
@@ -63,7 +63,7 @@ def render(output_path):
 
     total_edges = 0
     for ec in EDGE_COLLECTIONS:
-        edges = list(db.aql.execute(f"FOR e IN {ec} RETURN [e._from, e._to]"))
+        edges = list(db.aql.execute(f"FOR e IN {ec} SORT e._key RETURN [e._from, e._to]"))
         for a, b in edges:
             if a in node_colors and b in node_colors:
                 G.add_edge(a, b)

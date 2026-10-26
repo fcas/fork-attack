@@ -1,9 +1,18 @@
+"""Loads the Dependabot alerts into the CKG (dependencies, advisories, CVEs, and CWEs).
+
+Keeps the open alerts of the pip ecosystem whose manifest still exists in the
+fork (has_provenance), and links each repository to its vulnerable
+dependencies, each dependency to its GitHub security advisories, each advisory
+to its CVE, and each CVE to its CWEs. Each CVE's and CWE's `sources` records
+"dependabot". The analyses import the filtered alerts (dependabot_python_data),
+so their counts match the graph.
+"""
 import ast
 import logging
 
 import pandas as pd
 from fork_attack.knowledge_graph.fork_attack_graph import ForkAttackGraph
-from fork_attack.utils import upsert_edge, normalize_tag, row_to_json, canonical_repo_name, is_known_repo, extraction_date, has_provenance, add_source
+from fork_attack.utils import upsert_edge, normalize_tag, row_to_json, canonical_repo_name, is_known_repo, extraction_date, has_provenance, add_source, normalize_package_name
 
 logger = logging.getLogger(__name__)
 
@@ -46,7 +55,7 @@ def load_dependabot_data():
             repo_name = canonical_repo_name(row["repo_name"])
             if not is_known_repo(repo_name):
                 continue
-            dependency_name = row["dependency.package.name"]
+            dependency_name = normalize_package_name(row["dependency.package.name"])
             repositories.insert({"_key": repo_name}, overwrite=True, overwrite_mode="replace")
 
             dependencies.insert({"_key": dependency_name}, overwrite=True, overwrite_mode="replace")

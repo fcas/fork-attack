@@ -1,3 +1,9 @@
+"""Loads the MITRE CAPEC attack patterns into the CKG (capecs, cwe_capec, capec_capec).
+
+Reads data/<date>/capec.json and loads only the patterns that exploit at least
+one CWE already in the graph, linking each pattern to the CWEs it exploits and
+to its related patterns.
+"""
 import logging
 import json
 

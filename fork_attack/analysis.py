@@ -1,3 +1,15 @@
+"""Summarizes the raw CodeQL and Dependabot alerts of an extraction by severity.
+
+Reads data/<date>/dependabot_result.csv and code_analysis_result.csv, keeps
+the open alerts (pip ecosystem for Dependabot; Python and this study's own
+CodeQL workflow for CodeQL), and writes, for each severity level, the alert
+counts per repository and the lists of CVEs and CWEs
+(dependabot_cve_<level>.csv, code_analysis_cwe_<level>.csv) that scrap.py
+takes as input.
+
+Run by scan.py after the collection and before scrap.py, from inside
+fork_attack/ (it uses relative ../data paths).
+"""
 import ast
 
 import pandas as pd

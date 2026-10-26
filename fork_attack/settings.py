@@ -1,3 +1,8 @@
+"""Corpus definition: the 273 analyzed repositories and the account that owns their forks.
+
+Each entry of `repositories` is (upstream URL, branch to analyze, whether
+estige.py should fork and clone it). OWNER comes from GITHUB_OWNER.
+"""
 import os
 
 # GitHub account that owns every fork this study analyzes. Never hardcode the

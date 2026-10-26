@@ -1,3 +1,4 @@
+"""Metaclass that instantiates a class only once per process (used by ForkAttackGraph)."""
 class Singleton(type):
     _instances = {}
 
