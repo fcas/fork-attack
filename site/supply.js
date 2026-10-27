@@ -3,7 +3,7 @@
 let SUPPLY, supplySim;
 
 function supplyTab() {
-  const load = window.__SUPPLY__ ? Promise.resolve(window.__SUPPLY__) : fetch("site/supply.json").then((r) => r.json());
+  const load = window.__SUPPLY__ ? Promise.resolve(window.__SUPPLY__) : fetch("site/supply.json", { cache: "no-cache" }).then((r) => r.json());
   load.then((d) => {
     SUPPLY = d;
     const lib = new Map(d.libraries.map((l) => [l.repo, l]));
@@ -49,7 +49,61 @@ function supplyTab() {
     });
     drawSupply();
     supplyDetails(top[0][0]);
+    cascadeSetup();
   });
+}
+
+// ---------- cascade simulator ----------
+const normPkg = (p) => (p || "").toLowerCase().replace(/[-_.]+/g, "-");
+
+function cascadeSetup() {
+  const packages = new Set();
+  SUPPLY.libraries.forEach((l) => l.vulnerable.forEach((p) => packages.add(p)));
+  document.getElementById("cascadeList").innerHTML = [...packages].sort().map((p) => `<option value="${p}">`).join("");
+  const input = document.getElementById("cascadeQuery");
+  input.addEventListener("change", renderCascade);
+  document.querySelectorAll("[data-cascade-pick]").forEach((b) => b.addEventListener("click", () => { input.value = b.dataset.cascadePick; renderCascade(); }));
+  input.value = "torch";
+  // Confirmed-reachable vulnerable packages per repository, for the shipped-code view.
+  loadFindings().then((f) => {
+    SUPPLY.reachable = new Map();
+    f.ssc.filter((x) => CONFIRMED.includes(x[2]) && x[6]).forEach((x) => {
+      const repo = f.repos[x[0]];
+      (SUPPLY.reachable.get(repo) || SUPPLY.reachable.set(repo, new Set()).get(repo)).add(normPkg(x[6]));
+    });
+    renderCascade();
+  });
+}
+
+function renderCascade() {
+  if (!SUPPLY || !SUPPLY.reachable) return;
+  const pkg = normPkg(document.getElementById("cascadeQuery").value.trim());
+  const out = document.getElementById("cascadeResult");
+  if (!pkg) { out.innerHTML = ""; return; }
+  const exposed = (l) => shipped() ? (SUPPLY.reachable.get(l.repo) || new Set()).has(pkg) : l.vulnerable.some((p) => normPkg(p) === pkg);
+  const waves = [SUPPLY.libraries.filter(exposed).map((l) => l.repo)];
+  const seen = new Set(waves[0]);
+  while (waves[waves.length - 1].length) {
+    const next = [];
+    waves[waves.length - 1].forEach((r) => (SUPPLY.dependents.get(r) || []).forEach((d) => { if (!seen.has(d)) { seen.add(d); next.push(d); } }));
+    waves.push(next);
+  }
+  waves.pop();
+  if (!waves.length) {
+    out.innerHTML = `<p class="muted">No corpus library ${shipped() ? "has a confirmed-reachable vulnerability in" : "declares a known-vulnerable version of"} <b>${pkg}</b>.</p>`;
+    return;
+  }
+  const downloads = [...seen].reduce((s, r) => s + (SUPPLY.lib.get(r)?.downloads || 0), 0);
+  const name = (r) => `<a href="#" data-lib="${r}">${r.split("/")[1]}</a>`;
+  out.innerHTML = `<div class="kpis">`
+    + `<div class="kpi"><b>${waves[0].length}</b><span>libraries ${shipped() ? "reach vulnerable code of" : "declare a vulnerable version of"} ${pkg} (wave 1)</span></div>`
+    + `<div class="kpi"><b>${seen.size - waves[0].length}</b><span>more corpus libraries depend on them (${waves.length > 2 ? `waves 2–${waves.length}` : "wave 2"})</span></div>`
+    + `<div class="kpi"><b>${fmt.format(downloads)}</b><span>monthly PyPI downloads of all exposed libraries</span></div></div>`
+    + waves.map((w, i) => `<p><b>Wave ${i + 1}</b> (${w.length})<br>${w.sort().map(name).join(", ")}</p>`).join("");
+  out.querySelectorAll("[data-lib]").forEach((a) => a.addEventListener("click", (e) => {
+    e.preventDefault(); supplyFocus = a.dataset.lib; drawSupply(); supplyDetails(a.dataset.lib);
+    document.getElementById("supplyView").scrollIntoView({ behavior: "smooth", block: "center" });
+  }));
 }
 
 let supplyFocus = null;

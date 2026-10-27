@@ -24,7 +24,7 @@ window.addEventListener("resize", () => {
 function ckgTab() {
   const status = document.getElementById("ckgStatus");
   status.textContent = "Loading the knowledge graph…";
-  const load = window.__CKG__ ? Promise.resolve(window.__CKG__) : fetch("site/ckg.json").then((r) => r.json());
+  const load = window.__CKG__ ? Promise.resolve(window.__CKG__) : fetch("site/ckg.json", { cache: "no-cache" }).then((r) => r.json());
   load.then((g) => {
     G = g;
     adjacency = G.nodes.map(() => []);

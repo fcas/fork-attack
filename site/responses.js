@@ -38,10 +38,41 @@ function responsesTab() {
   document.getElementById("categories").innerHTML = R.categories
     .map(([name, text]) => `<div class="cat"><b>${name}</b><span class="muted">${text}</span></div>`).join("");
 
+  timeline();
+
   const outcomes = R.private_outcomes, c = palette();
   chart("privateChart", {
     type: "bar",
     data: { labels: Object.keys(outcomes), datasets: [{ data: Object.values(outcomes), backgroundColor: [c[5], c[1], c[2]] }] },
     options: { indexAxis: "y", plugins: { legend: { display: false } } },
   });
+}
+
+// Notifications sent per day (bars) and the cumulative first human reactions (lines), GitHub channels only.
+function timeline() {
+  const T = DATA.campaign, c = palette();
+  const day = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+  const cumulative = (xs) => xs.map((_, i) => xs.slice(0, i + 1).reduce((a, b) => a + b, 0));
+  const sentColors = [c[0], c[3]], lineColors = [c[2], c[4], c[1]];
+  chart("timelineChart", {
+    data: {
+      labels: T.days.map(day),
+      datasets: [
+        ...Object.entries(T.sent).map(([label, xs], i) => ({ type: "bar", label: `Sent: ${label.toLowerCase()}`, data: xs, backgroundColor: sentColors[i], stack: "sent", yAxisID: "y" })),
+        ...Object.entries(T.reactions).map(([label, xs], i) => ({ type: "line", label: `Reacted (cumulative): ${label.toLowerCase()}`, data: cumulative(xs), borderColor: lineColors[i], backgroundColor: lineColors[i], yAxisID: "y2", tension: 0.2 })),
+      ],
+    },
+    options: {
+      scales: {
+        x: { stacked: true },
+        y: { stacked: true, title: { display: true, text: "Notifications sent" } },
+        y2: { position: "right", beginAtZero: true, grid: { drawOnChartArea: false }, title: { display: true, text: "Notifications with a human reaction" } },
+      },
+    },
+  });
+  const sent = Object.values(T.sent).flat().reduce((a, b) => a + b, 0);
+  const reacted = Object.values(T.reactions).flat().reduce((a, b) => a + b, 0);
+  document.getElementById("timelineNote").textContent =
+    `${sent} notifications went out through GitHub between ${day(T.days[0])} and ${day(T.days[3])}; ${reacted} drew a first human reaction by ${day(T.checked)}, most of them while the campaign was still being sent. `
+    + "Reactions: a project member's comment or closure of a public issue, a community member's comment, or a maintainer closing or accepting a private report. Bots, automatic replies, and e-mails (whose replies carry no timestamp in the dataset) are left out. Aggregated from the GitHub API on " + day(T.checked) + ", so it includes replies the article's coding does not.";
 }

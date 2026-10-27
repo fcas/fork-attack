@@ -15,6 +15,13 @@ function chart(id, config) {
   charts[id] = new Chart(document.getElementById(id), config);
 }
 
+// Per-finding records (site/findings.json), loaded once when a tab first needs them.
+let findingsPromise;
+function loadFindings() {
+  findingsPromise ||= window.__FINDINGS__ ? Promise.resolve(window.__FINDINGS__) : fetch("site/findings.json", { cache: "no-cache" }).then((r) => r.json());
+  return findingsPromise;
+}
+
 function kpis(el, items) {
   document.getElementById(el).innerHTML = items
     .map(([value, label]) => `<div class="kpi"><b>${value}</b><span>${label}</span></div>`).join("");
@@ -25,7 +32,12 @@ const drawn = {};
 function showTab(name) {
   document.querySelectorAll(".tabs button").forEach((b) => b.setAttribute("aria-selected", b.dataset.tab === name));
   document.querySelectorAll(".panel").forEach((p) => p.classList.toggle("active", p.id === name));
-  if (!drawn[name]) { ({ overview, corpus, cwe, reach, tests, ckg: ckgTab, supply: supplyTab, assess: assessTab, responses: responsesTab })[name](); drawn[name] = true; }
+  scopeNote(name);
+  if (!drawn[name]) {
+    ({ overview, corpus, cwe, reach, tests, ckg: ckgTab, supply: supplyTab, assess: assessTab, responses: responsesTab,
+       readiness: readinessTab, report: reportTab, ethics: ethicsTab })[name]();
+    drawn[name] = true;
+  }
   history.replaceState(null, "", `#${name}`);
 }
 
@@ -36,7 +48,9 @@ function overview() {
   const total = Object.values(v).reduce((a, b) => a + b, 0);
   kpis("kpis", [
     ["273", "AI library repositories analyzed"],
-    ["21,939", "filtered findings (CodeQL, Dependabot, Semgrep)"],
+    shipped()
+      ? [fmt.format(libraryFindings() + confirmed), `CodeQL findings in shipped library code (${fmt.format(libraryFindings())}) and confirmed-reachable dependency findings (${confirmed})`]
+      : ["21,939", "filtered findings (CodeQL, Dependabot, Semgrep)"],
     [`${confirmed}`, `confirmed-reachable dependency findings (${(100 * confirmed / total).toFixed(1)}%)`],
     [fmt.format(DATA.meta.nodes), `knowledge-graph nodes, ${fmt.format(DATA.meta.edges)} edges`],
     ["23.1%", "repositories accepting private vulnerability reports"],
@@ -50,6 +64,8 @@ function overview() {
     data: { labels: order, datasets: [{ data: order.map((k) => v[k]), backgroundColor: [c[2], c[2], c[4], c[0], c[5]] }] },
     options: { indexAxis: "y", plugins: { legend: { display: false } } },
   });
+  funnel();
+  locationChart();
   chart("channelChart", {
     type: "bar",
     data: { labels: DATA.channels.map((x) => x[0]), datasets: [{ data: DATA.channels.map((x) => x[1]), backgroundColor: c[0] }] },
@@ -61,12 +77,15 @@ function overview() {
 const COLS = [
   ["repo", "Repository"], ["origin", "Origin"], ["status", "Status"], ["days", "Days since commit", 1],
   ["stars", "Stars", 1], ["forks", "Forks", 1], ["contributors", "Contributors", 1], ["dependents", "Dependents", 1],
-  ["downloads", "Downloads/month", 1], ["issues", "Open issues", 1], ["prs", "Open PRs", 1],
+  ["downloads", "Downloads/month", 1], ["findings", "CodeQL findings", 1], ["issues", "Open issues", 1], ["prs", "Open PRs", 1],
 ];
 let sortKey = "stars", sortDir = -1;
 
 function corpus() {
-  ["q", "origin", "status"].forEach((id) => document.getElementById(id).addEventListener("input", renderCorpus));
+  if (!drawn.corpusListener) {
+    ["q", "origin", "status"].forEach((id) => document.getElementById(id).addEventListener("input", renderCorpus));
+    drawn.corpusListener = true;
+  }
   const buckets = [["≤1 year", 0, 365], ["1–2 years", 366, 730], ["2–3 years", 731, 1095], ["3–5 years", 1096, 1826],
                    ["5–8 years", 1827, 2922], [">8 years", 2923, 1e9]];
   const c = palette();
@@ -99,6 +118,12 @@ function corpus() {
 }
 
 function renderCorpus() {
+  // CodeQL findings per repository: all of them, or only those in shipped library code.
+  DATA.corpus.forEach((r) => {
+    const w = DATA.locations.by_repo[r.repo] || {};
+    r.findings = shipped() ? (w.library || 0) : Object.values(w).reduce((a, b) => a + b, 0);
+  });
+  COLS.find((c) => c[0] === "findings")[1] = shipped() ? "CodeQL findings (library code)" : "CodeQL findings";
   const q = document.getElementById("q").value.toLowerCase();
   const origin = document.getElementById("origin").value, status = document.getElementById("status").value;
   const rows = DATA.corpus
@@ -124,8 +149,16 @@ function renderCorpus() {
 
 // ---------- CWE hierarchy ----------
 function cwe() {
-  document.getElementById("level").addEventListener("input", renderCwe);
-  renderCwe();
+  // The hierarchy inherits counts from every source and location, so it is hidden in the shipped-code view.
+  const hide = shipped();
+  ["cweChart", "cweHierNote"].forEach((id) => {
+    const el = document.getElementById(id);
+    (id === "cweChart" ? el.parentElement : el).hidden = hide;
+  });
+  document.getElementById("level").closest(".controls").hidden = hide;
+  if (!drawn.cweListener) { document.getElementById("level").addEventListener("input", renderCwe); drawn.cweListener = true; }
+  if (!hide) renderCwe();
+  ruleChart();
 }
 
 function renderCwe() {
@@ -163,8 +196,30 @@ function reach() {
     data: { labels: owasp.rows.map((r) => [r[0], r[1]]), datasets: [{ data: owasp.rows.map((r) => Number(r[2])), backgroundColor: c[3] }] },
     options: { indexAxis: "y", plugins: { legend: { display: false } } },
   });
-  document.getElementById("reachTable").addEventListener("input", renderReachTable);
+  if (!drawn.reachListener) { document.getElementById("reachTable").addEventListener("input", renderReachTable); drawn.reachListener = true; }
   renderReachTable();
+  loadFindings().then((f) => exposureChart(f.reachable_cve_ages));
+}
+
+// Survival-style curve: share of confirmed-reachable findings whose CVE was public for at least x days.
+function exposureChart(ages) {
+  const n = ages.length, steps = [0, 30, 90, 180, 365, 540, 730, 1095, 1460, 1825, 2190, 2555, 2920, 3285];
+  const share = (x) => 100 * ages.filter((a) => a >= x).length / n;
+  const median = ages[Math.floor(n / 2)], c = palette();
+  chart("exposureChart", {
+    type: "line",
+    data: { labels: steps, datasets: [{ data: steps.map(share), borderColor: c[1], backgroundColor: c[1] + "33", fill: true, stepped: true, pointRadius: 2 }] },
+    options: {
+      plugins: { legend: { display: false }, tooltip: { callbacks: {
+        title: (items) => `CVE public for ≥ ${fmt.format(items[0].label)} days`,
+        label: (ctx) => `${ctx.parsed.y.toFixed(1)}% of findings (${Math.round(ctx.parsed.y * n / 100)} of ${n})` } } },
+      scales: { x: { title: { display: true, text: "Days the CVE had been public at collection" } },
+                y: { min: 0, max: 100, title: { display: true, text: "% of findings" } } },
+    },
+  });
+  document.getElementById("exposureNote").textContent =
+    `Median ${fmt.format(median)} days; ${share(365).toFixed(0)}% had been public for a year or more, and ${share(1825).toFixed(0)}% for five years or more. `
+    + "Days from the CVE's publication to the collection date (queries/aql_cve_age.aql, unbucketed).";
 }
 
 function renderReachTable() {
@@ -242,10 +297,16 @@ function tests() {
 
 // ---------- boot ----------
 // The standalone build (explorer.html) inlines the data as window.__DATA__.
-const loadData = window.__DATA__ ? Promise.resolve(window.__DATA__) : fetch("site/data.json").then((r) => r.json());
+const loadData = window.__DATA__ ? Promise.resolve(window.__DATA__) : fetch("site/data.json", { cache: "no-cache" }).then((r) => r.json());
 loadData.then((d) => {
   DATA = d;
   document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("click", () => showTab(b.dataset.tab)));
   const start = location.hash.slice(1);
-  showTab(["overview", "corpus", "cwe", "reach", "tests", "ckg", "supply", "assess", "responses"].includes(start) ? start : "overview");
+  const TABS = ["overview", "corpus", "cwe", "reach", "tests", "ckg", "supply", "assess", "responses", "readiness", "report", "ethics"];
+  showTab(TABS.includes(start) ? start : "overview");
+  // Links and the back button change only the hash: follow them to the matching tab.
+  window.addEventListener("hashchange", () => {
+    const tab = location.hash.slice(1);
+    if (TABS.includes(tab) && !document.getElementById(tab).classList.contains("active")) showTab(tab);
+  });
 });

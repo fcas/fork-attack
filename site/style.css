@@ -133,3 +133,41 @@ table.kv td.num { white-space: nowrap; overflow-wrap: normal; }
 .verdict.mitigate { border-left-color: var(--accent2); } .verdict.mitigate b { color: var(--accent2); }
 
 .controls label, .controls select, .controls input { max-width: 100%; min-width: 0; }
+
+/* View switch */
+.scopebar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 12px 0 14px; font-size: 0.88rem; }
+.scope button[aria-pressed="true"] { background: var(--accent2); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .scope button[aria-pressed="true"] { color: var(--bg); } }
+:root[data-theme="dark"] .scope button[aria-pressed="true"] { color: var(--bg); }
+
+/* Funnel */
+.funnels { gap: 32px; }
+.funneltitle { display: block; margin-bottom: 10px; }
+.fstep { display: grid; grid-template-columns: minmax(0, 1fr) 70px; grid-template-areas: "label num" "bar bar"; gap: 2px 8px; margin: 0 0 10px; font-size: 0.88rem; }
+.flabel { grid-area: label; color: var(--muted); }
+.fnum { grid-area: num; text-align: right; font-variant-numeric: tabular-nums; }
+.fbar { grid-area: bar; height: 12px; border-radius: 6px; background: var(--accent); }
+.funnelend { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-top: 18px; }
+.funnelend .kpi { background: var(--raised); }
+
+/* Guide, report generator, ethics */
+.guide .cat span { display: block; line-height: 1.6; }
+.guide p { margin: 0 0 12px; line-height: 1.6; }
+.checklist { margin: 0; padding-left: 20px; line-height: 1.6; }
+.checklist li { margin-bottom: 8px; }
+.checklist label { display: inline; }
+.warn { border-left: 3px solid var(--accent2); padding: 4px 12px; margin: 0 0 12px; }
+.reportlist { max-height: 360px; overflow-y: auto; }
+.reportlist tr[data-n] { cursor: pointer; }
+.reportlist tr.picked td { background: var(--chip); font-weight: 600; }
+.reportlist caption { caption-side: bottom; padding: 8px 12px; text-align: left; }
+textarea { width: 100%; font: 0.85rem/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--text); background: var(--raised); border: 1px solid var(--line); border-radius: 8px; padding: 12px; resize: vertical; }
+#cascadeResult p { margin: 14px 0 0; line-height: 1.7; }
+#cascadeResult .kpis { margin-top: 12px; }
+
+[hidden] { display: none !important; }
+.guide .cat span b { display: inline; margin: 0; }
+#readyTable td:first-child { min-width: 220px; }
+#readyChart { max-height: 520px !important; }
+.chartbox { position: relative; width: 100%; }
+.card .chartbox canvas { max-height: none; }

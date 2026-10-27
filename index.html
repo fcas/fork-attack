@@ -9,14 +9,17 @@
     // Apply the saved theme before the first paint (Auto follows the system setting).
     try { const t = localStorage.getItem("theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}
   </script>
-  <link rel="stylesheet" href="site/style.css">
+  <link rel="stylesheet" href="site/style.css?v=2026-10-27">
   <script src="site/vendor/chart.umd.min.js" defer></script>
   <script src="site/vendor/d3.min.js" defer></script>
-  <script src="site/ckg.js" defer></script>
-  <script src="site/supply.js" defer></script>
-  <script src="site/responses.js" defer></script>
-  <script src="site/assess.js" defer></script>
-  <script src="site/app.js" defer></script>
+  <script src="site/ckg.js?v=2026-10-27" defer></script>
+  <script src="site/supply.js?v=2026-10-27" defer></script>
+  <script src="site/responses.js?v=2026-10-27" defer></script>
+  <script src="site/assess.js?v=2026-10-27" defer></script>
+  <script src="site/scope.js?v=2026-10-27" defer></script>
+  <script src="site/readiness.js?v=2026-10-27" defer></script>
+  <script src="site/report.js?v=2026-10-27" defer></script>
+  <script src="site/app.js?v=2026-10-27" defer></script>
 </head>
 <body>
   <header class="top">
@@ -40,7 +43,17 @@
         <button role="tab" data-tab="supply">Supply chain</button>
         <button role="tab" data-tab="ckg">Knowledge graph</button>
         <button role="tab" data-tab="responses">Maintainer responses</button>
+        <button role="tab" data-tab="readiness">Readiness</button>
+        <button role="tab" data-tab="report">Read &amp; report a finding</button>
+        <button role="tab" data-tab="ethics">Data &amp; ethics</button>
       </nav>
+      <div class="scopebar">
+        <div class="theme scope" role="group" aria-label="Findings shown">
+          <button type="button" data-scope="all">All filtered findings</button>
+          <button type="button" data-scope="shipped">Shipped code and confirmed reachable only</button>
+        </div>
+        <span id="scopeNote" class="muted"></span>
+      </div>
     </div>
   </header>
 
@@ -51,6 +64,11 @@
         <figure class="card"><figcaption>Semgrep Supply Chain verdicts (2,900 findings)</figcaption><canvas id="verdictChart"></canvas></figure>
         <figure class="card"><figcaption>Disclosure channel of the 216 repositories with findings</figcaption><canvas id="channelChart"></canvas></figure>
       </div>
+      <div class="card"><h3 class="cardtitle">From tool alerts to confirmed vulnerabilities</h3>
+        <div class="grid2 funnels"><div id="funnelCode"></div><div id="funnelDeps"></div></div>
+        <div id="funnelEnd" class="funnelend"></div>
+        <p class="note">Bar lengths are on a logarithmic scale. Raw counts mix ecosystems and alert states; the filtered ones keep open Python findings whose file still exists (article, raw vs. filtered extraction table). Code location is inferred from the file path (<code>fork_attack/site.py</code>, <code>code_location</code>). In the knowledge graph, instances of the same Semgrep rule in the same commit form one finding. Reachability is Semgrep's verdict; most dependency findings received none, so the confirmed count is a lower bound.</p></div>
+      <figure class="card"><figcaption>Where the 9,062 CodeQL findings sit in the repositories, by severity</figcaption><canvas id="locationChart"></canvas></figure>
       <p class="note">All analyses come from the extraction of August 14–16, 2026; corpus metrics and open issues from <span id="corpusDate"></span>. Source data, queries, and the reproducibility package are in this repository.</p>
     </section>
 
@@ -77,7 +95,9 @@
         <span id="levelInfo" class="muted"></span>
       </div>
       <figure class="card tall"><figcaption id="cweCaption"></figcaption><canvas id="cweChart"></canvas></figure>
-      <p class="note">Counts are inherited through the hierarchy: a frequent Base such as CWE-22 inflates every ancestor. CodeQL and Dependabot findings.</p>
+      <p class="note" id="cweHierNote">Counts are inherited through the hierarchy: a frequent Base such as CWE-22 inflates every ancestor. CodeQL and Dependabot findings.</p>
+      <figure class="card"><figcaption id="ruleCaption">CodeQL queries by code location</figcaption><div class="chartbox" id="ruleBox"><canvas id="ruleChart"></canvas></div></figure>
+      <p class="note">One CodeQL query can map to several CWEs (e.g., <code>py/path-injection</code> to CWE-22, 23, 36, 73, and 99), so the queries are shown instead of repeating the same findings under each CWE. Hover a bar for its CWEs.</p>
     </section>
 
     <section id="reach" class="panel">
@@ -85,6 +105,8 @@
         <figure class="card"><figcaption>Age of reachable CVEs at collection (202 CVE-backed findings)</figcaption><canvas id="ageChart"></canvas></figure>
         <figure class="card"><figcaption>OWASP Top 10:2021 categories beyond A06</figcaption><canvas id="owaspChart"></canvas></figure>
       </div>
+      <figure class="card"><figcaption>Exposure window: share of the 202 confirmed-reachable, CVE-backed findings whose CVE had been public for at least <i>x</i> days at collection</figcaption><canvas id="exposureChart"></canvas>
+        <p class="note" id="exposureNote"></p></figure>
       <div class="controls">
         <label>Table <select id="reachTable">
           <option value="epss_top10">Ten highest EPSS-scored CVEs</option>
@@ -141,6 +163,17 @@
         <div class="card"><div id="supplyView"></div><p id="supplyCount" class="note"></p></div>
         <aside class="card" id="supplyInfo"></aside>
       </div>
+      <div class="card"><h3 class="cardtitle">Cascade simulator: if a vulnerable dependency is exploited, which corpus libraries are exposed?</h3>
+        <div class="controls">
+          <input id="cascadeQuery" type="search" list="cascadeList" placeholder="Vulnerable package (e.g. torch, pillow, jinja2)…" aria-label="Vulnerable package">
+          <datalist id="cascadeList"></datalist>
+          <span class="muted">Try:</span>
+          <button class="btn ghost" data-cascade-pick="torch">torch</button>
+          <button class="btn ghost" data-cascade-pick="pillow">pillow</button>
+          <button class="btn ghost" data-cascade-pick="transformers">transformers</button>
+        </div>
+        <div id="cascadeResult"></div>
+        <p class="note">Wave 1: corpus libraries that declare a version of the package with a known vulnerability (knowledge graph: Dependabot and GitHub advisories, as in the chart below). Waves 2+: corpus libraries that declare, directly or through other corpus libraries, a wave-1 library as a dependency, and so inherit it unless they pin a safe version. A known vulnerability is not a confirmed one: under the "Shipped code and confirmed reachable only" switch, wave 1 keeps only libraries where Semgrep confirmed the vulnerable code is reached. Declared runtime dependencies only; dependencies on libraries outside the corpus are not followed.</p></div>
       <div class="grid2">
         <figure class="card"><figcaption>Most depended-upon corpus libraries (number of corpus libraries that declare them)</figcaption><canvas id="hubChart"></canvas></figure>
         <figure class="card"><figcaption>Vulnerable dependencies shared by most corpus libraries</figcaption><canvas id="vulnHubChart"></canvas></figure>
@@ -179,11 +212,46 @@
         <div class="card"><h3 class="cardtitle">How tone changed after itemized details were sent</h3><div id="transitions"></div>
           <h3 class="cardtitle">Reactions without a comment</h3><div id="silent"></div></div>
       </div>
+      <figure class="card"><figcaption>The campaign day by day: notifications sent through GitHub and first human reactions</figcaption><canvas id="timelineChart"></canvas>
+        <p class="note" id="timelineNote"></p></figure>
       <div class="grid2">
         <figure class="card"><figcaption>Private vulnerability reports on October 26, 2026 (51 sent)</figcaption><canvas id="privateChart"></canvas></figure>
         <div class="card"><h3 class="cardtitle">Four ways maintainers received the reports</h3><div id="categories"></div></div>
       </div>
       <p class="note">All values are aggregates reported in the article. No project, person, or quotation is shown, following the study's ethical commitments; replies received after the first snapshot are not included in the coding.</p>
+    </section>
+    <section id="readiness" class="panel">
+      <div class="kpis" id="readyKpis"></div>
+      <figure class="card"><figcaption>Disclosure readiness of the 207 non-archived repositories with findings, by segment (% of the segment)</figcaption><canvas id="readyChart"></canvas></figure>
+      <div class="tablewrap"><table id="readyTable"></table></div>
+      <div class="grid2" id="readyProps"></div>
+      <p class="note">Readiness signals from the TOE dataset (<code>data/2026-10-23/toe_dataset.csv</code>, built by <code>fork_attack/toe_analysis.py</code>): private vulnerability reporting enabled, a security policy (SECURITY.md), any formal channel, and, among the repositories notified through a public issue, whether a project member reacted. Shares only; the logistic models and tests are in the article. Segments overlap, and the differences are associations, not effects.</p>
+    </section>
+
+    <section id="report" class="panel">
+      <div class="card"><h3 class="cardtitle">How to read a finding before acting on it</h3><div id="readGuide" class="guide"></div></div>
+      <h3>Single-finding report generator</h3>
+      <p class="muted">Pick one finding and get a draft report in the format maintainers and bug-bounty platforms asked for: one issue per report, with the exact location, the weakness, and explicit places for what only a human can supply (the attacker-controlled input, a reproduction, and the impact). The draft is a starting point for verification, not a report to send as is.</p>
+      <div class="controls">
+        <input id="reportRepo" type="search" list="reportRepos" placeholder="Repository (e.g. ray-project/ray)…" aria-label="Repository">
+        <datalist id="reportRepos"></datalist>
+        <label>Source <select id="reportSource"><option value="ssc">Dependency (Semgrep Supply Chain)</option><option value="codeql">Source code (CodeQL)</option></select></label>
+        <label><input type="checkbox" id="reportShipped" checked> Only shipped code and confirmed reachable</label>
+      </div>
+      <div class="tablewrap reportlist"><table id="reportFindings"></table></div>
+      <div id="reportOut"></div>
+    </section>
+
+    <section id="ethics" class="panel">
+      <div class="grid2">
+        <div class="card"><h3 class="cardtitle">Research ethics</h3><div id="ethicsText" class="guide"></div></div>
+        <div class="card"><h3 class="cardtitle">Opting out</h3><div id="optoutText" class="guide"></div></div>
+      </div>
+      <div class="card"><h3 class="cardtitle">What changed in the method after the maintainers' replies</h3><div id="changesText" class="guide"></div></div>
+      <div class="grid2">
+        <div class="card"><h3 class="cardtitle">Download the data</h3><div id="downloads"></div></div>
+        <div class="card"><h3 class="cardtitle">Cite this study</h3><div id="citation"></div></div>
+      </div>
     </section>
   </main>
 

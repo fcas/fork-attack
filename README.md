@@ -60,7 +60,7 @@ Requires Python 3.10+ with Poetry (`poetry install`), an ArangoDB instance (`ARA
 | `fork_attack/` | Source code (see below) |
 | `queries/` | AQL queries behind the reachability analyses of the article |
 | `supplementary/` | Supplementary material referenced by the article (see below) |
-| `index.html`, `site/`, `explorer.html` | Interactive site: corpus, CWE hierarchy, reachability, statistical tests, a per-library assessment (reachable CVEs and governance signals, with a verdict), dependencies between the corpus libraries, CKG explorer, and disclosure census. `explorer.html` is the same site in a single self-contained file. Data built by `python -m fork_attack.site` (`--ckg` and `--assess` read the ArangoDB graph; `--standalone` builds `explorer.html`) |
+| `index.html`, `site/`, `explorer.html` | Interactive site: corpus, CWE hierarchy, reachability (with the exposure window of reachable CVEs), statistical tests, a per-library assessment (reachable CVEs and governance signals, with a verdict), dependencies between the corpus libraries with a cascade simulator, CKG explorer, disclosure census and campaign timeline, disclosure readiness by segment, a guide to reading findings with a single-finding report generator, and the data and ethics notes. A switch restricts the views to findings in shipped library code and confirmed-reachable dependencies. `explorer.html` is the same site in a single self-contained file. Data built by `python -m fork_attack.site` (`--ckg`, `--assess`, and `--findings` read the ArangoDB graph; `--standalone` builds `explorer.html`) |
 | `.github/` | Dependabot and CodeQL configuration applied to every fork |
 | `docker/`, `Dockerfile`, `docker-compose.yml` | Reproducibility package |
 

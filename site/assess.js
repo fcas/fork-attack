@@ -11,7 +11,7 @@ const VERDICT = {
 };
 
 function assessTab() {
-  const load = window.__ASSESS__ ? Promise.resolve(window.__ASSESS__) : fetch("site/assess.json").then((r) => r.json());
+  const load = window.__ASSESS__ ? Promise.resolve(window.__ASSESS__) : fetch("site/assess.json", { cache: "no-cache" }).then((r) => r.json());
   load.then((d) => {
     ASSESS = d;
     ASSESS.byRepo = new Map(d.libraries.map((l) => [l.repo, l]));
