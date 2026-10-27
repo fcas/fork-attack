@@ -45,6 +45,16 @@ docker compose up --build --abort-on-container-exit --exit-code-from ckg
 
 `GITHUB_OWNER` can also be fixed in the image (`docker compose build --build-arg GITHUB_OWNER=<your-user>`); the token never goes into the image and is passed only at run time.
 
+### Browsing the site
+
+The interactive site (`index.html`, `site/`) and its single-file version (`explorer.html`) are served by the `site` service, which needs neither the graph nor credentials:
+
+```bash
+docker compose --profile site up site
+```
+
+Then open http://localhost:8080 (or `/explorer.html`; port set by `SITE_PORT`). The service only starts when its profile is named, so the commands above are unaffected.
+
 ### Running without Docker
 
 Requires Python 3.10+ with Poetry (`poetry install`), an ArangoDB instance (`ARANGO_HOST`, `ARANGO_USERNAME`, `ARANGO_PASSWORD`), and, for the pipeline, the environment variables `GITHUB_TOKEN`, `GITHUB_OWNER`, `FORKS_DIR` (where the forks are cloned), `SEMGREP_TOKEN`, and `SEMGREP_DEPLOYMENT_SLUG`. None of them is committed to the repository. `docker/entrypoint.sh` lists, in order, the commands each mode runs.

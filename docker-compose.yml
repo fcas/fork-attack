@@ -58,5 +58,25 @@ services:
       - ./data:/app/data:${DATA_ACCESS:-ro}
       - ./out:/app/out
 
+  # Interactive site (index.html, site/) and its single-file version
+  # (explorer.html), served as static files; needs neither the graph nor
+  # credentials. Only started when asked for:
+  #
+  #   docker compose --profile site up site
+  #
+  # then open http://localhost:${SITE_PORT:-8080}/ (or /explorer.html).
+  site:
+    profiles: [site]
+    # Same pinned base image as the ckg service
+    image: python:3.13.11-slim@sha256:2b9c9803c6a287cafa0a8c917211dddd23dcd2016f049690ee5219f5d3f1636e
+    working_dir: /srv
+    command: ["python", "-m", "http.server", "8000", "--bind", "0.0.0.0"]
+    ports:
+      - "${SITE_PORT:-8080}:8000"
+    volumes:
+      - ./index.html:/srv/index.html:ro
+      - ./explorer.html:/srv/explorer.html:ro
+      - ./site:/srv/site:ro
+
 volumes:
   arangodb-data:

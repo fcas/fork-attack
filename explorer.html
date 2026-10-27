@@ -63,7 +63,7 @@
         <div class="grid2 funnels"><div id="funnelCode"></div><div id="funnelDeps"></div></div>
         <div id="funnelEnd" class="funnelend"></div>
         <p class="note">Bar lengths are on a logarithmic scale. Raw counts mix ecosystems and alert states; the filtered ones keep open Python findings whose file still exists (article, raw vs. filtered extraction table). Code location is inferred from the file path (<code>fork_attack/site.py</code>, <code>code_location</code>). In the knowledge graph, instances of the same Semgrep rule in the same commit form one finding. Reachability is Semgrep's verdict; most dependency findings received none, so the confirmed count is a lower bound.</p></div>
-      <figure class="card"><figcaption>Where the 9,062 CodeQL findings sit in the repositories, by severity</figcaption><canvas id="locationChart"></canvas></figure>
+      <figure class="card"><figcaption>Where the 9,062 CodeQL findings sit in the repositories, by severity</figcaption><div class="chartbox" id="locationBox"><canvas id="locationChart"></canvas></div></figure>
       <p class="note">All analyses come from the extraction of August 14–16, 2026; corpus metrics and open issues from <span id="corpusDate"></span>. Source data, queries, and the reproducibility package are in this repository.</p>
     </section>
 
@@ -309,8 +309,10 @@ h3 { margin: 36px 0 14px; font-size: 1.05rem; }
 main.wrap { padding-top: 32px; padding-bottom: 48px; }
 .panel { display: none; }
 .panel.active { display: block; }
-.panel > * + * { margin-top: 24px; }
-.panel > h3 { margin-top: 40px; }
+/* Vertical rhythm between the blocks of a tab (wins over .card's margin reset). */
+section.panel > * + * { margin-top: 24px; }
+section.panel > h3 { margin-top: 44px; margin-bottom: 0; }
+section.panel > h3 + * { margin-top: 14px; }
 footer.wrap { padding-top: 8px; padding-bottom: 48px; font-size: 0.85rem; }
 
 /* Theme switch */
@@ -319,11 +321,11 @@ footer.wrap { padding-top: 8px; padding-bottom: 48px; font-size: 0.85rem; }
 .theme button[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); font-weight: 600; }
 
 /* Cards, KPIs, grids */
-.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(165px, 100%), 1fr)); gap: 16px; }
 .kpi { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; }
 .kpi b { display: block; font-size: 1.55rem; line-height: 1.2; margin-bottom: 6px; font-variant-numeric: tabular-nums; }
 .kpi span { color: var(--muted); font-size: 0.88rem; line-height: 1.45; display: block; }
-.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 24px; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); gap: 24px; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px; margin: 0; min-width: 0; }
 .card canvas { width: 100% !important; max-height: 320px; }
 .card.tall canvas { max-height: 640px; }
@@ -434,6 +436,21 @@ textarea { width: 100%; font: 0.85rem/1.5 ui-monospace, SFMono-Regular, Menlo, m
 #readyChart { max-height: 520px !important; }
 .chartbox { position: relative; width: 100%; }
 .card .chartbox canvas { max-height: none; }
+.scope { flex-wrap: wrap; max-width: 100%; border-radius: 16px; }
+.scope button { white-space: normal; text-align: left; }
+.funnelend { grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); }
+
+/* Spacing inside cards: a second title in the same card, sub-headings, and notes after blocks. */
+.card > * + .cardtitle, .card > * + h3.cardtitle { margin-top: 28px; }
+.card > .kpis + .note, .funnelend + .note { margin-top: 18px; }
+.guide .sub { font-weight: 600; margin: 0 0 10px; }
+.guide * + .sub { margin-top: 22px; }
+.guide .checklist { margin-bottom: 4px; }
+#cascadeResult > p:first-of-type { margin-top: 20px; }
+.card .controls + #cascadeResult, .card .controls + * { margin-top: 16px; }
+.card > .note:last-child { margin-bottom: 0; }
+.reportlist td:nth-child(2), .reportlist td:last-child, .reportlist td:first-child { white-space: nowrap; }
+.reportlist td { padding-top: 8px; padding-bottom: 8px; }
 </style>
   <script>
 /**
@@ -888,7 +905,7 @@ function renderCascade() {
   const name = (r) => `<a href="#" data-lib="${r}">${r.split("/")[1]}</a>`;
   out.innerHTML = `<div class="kpis">`
     + `<div class="kpi"><b>${waves[0].length}</b><span>libraries ${shipped() ? "reach vulnerable code of" : "declare a vulnerable version of"} ${pkg} (wave 1)</span></div>`
-    + `<div class="kpi"><b>${seen.size - waves[0].length}</b><span>more corpus libraries depend on them (${waves.length > 2 ? `waves 2–${waves.length}` : "wave 2"})</span></div>`
+    + `<div class="kpi"><b>${seen.size - waves[0].length}</b><span>${waves.length > 1 ? `more corpus libraries depend on them (${waves.length > 2 ? `waves 2–${waves.length}` : "wave 2"})` : "other corpus libraries depend on them"}</span></div>`
     + `<div class="kpi"><b>${fmt.format(downloads)}</b><span>monthly PyPI downloads of all exposed libraries</span></div></div>`
     + waves.map((w, i) => `<p><b>Wave ${i + 1}</b> (${w.length})<br>${w.sort().map(name).join(", ")}</p>`).join("");
   out.querySelectorAll("[data-lib]").forEach((a) => a.addEventListener("click", (e) => {
@@ -1240,7 +1257,7 @@ const shipped = () => SCOPE === "shipped";
 const LOCATIONS = ["library", "tests", "examples", "docs", "build"];
 const LOCATION_LABEL = {
   library: "Library code (shipped)", tests: "Tests", examples: "Examples and notebooks",
-  docs: "Documentation", build: "Build, CI, and developer tooling",
+  docs: "Documentation", build: "Build, CI, and tooling",
 };
 const CONFIRMED = ["reachable", "always reachable"];
 
@@ -1313,13 +1330,14 @@ function locationChart() {
   const by = DATA.locations.by_severity, c = palette();
   const sev = [["critical", c[1]], ["high", c[4]], ["medium", c[5]]];
   const order = shipped() ? ["library"] : LOCATIONS;
+  document.getElementById("locationBox").style.height = `${order.length * 44 + 90}px`;
   chart("locationChart", {
     type: "bar",
     data: {
       labels: order.map((w) => LOCATION_LABEL[w]),
       datasets: sev.map(([s, color]) => ({ label: s, backgroundColor: color, data: order.map((w) => by[w][s] || 0) })),
     },
-    options: { indexAxis: "y", aspectRatio: shipped() ? 6 : 3.4, scales: { x: { stacked: true, title: { display: true, text: "CodeQL findings" } }, y: { stacked: true } } },
+    options: { indexAxis: "y", maintainAspectRatio: false, scales: { x: { stacked: true, title: { display: true, text: "CodeQL findings" } }, y: { stacked: true } } },
   });
 }
 
@@ -1382,7 +1400,7 @@ function readinessTab() {
       labels: rows.map(([name]) => name),
       datasets: READY_MEASURES.map(([k, label], i) => ({ label, backgroundColor: colors[i], data: rows.map(([, s]) => s[k]) })),
     },
-    options: { indexAxis: "y", scales: { x: { max: 60, title: { display: true, text: "% of the segment" } } } },
+    options: { indexAxis: "y", scales: { x: { max: Math.min(100, 10 * Math.ceil(Math.max(...rows.flatMap(([, s]) => READY_MEASURES.map(([k]) => s[k] || 0))) / 10) + 10), title: { display: true, text: "% of the segment" } } } },
   });
   document.getElementById("readyTable").innerHTML =
     `<thead><tr><th>Segment</th><th class="num">Repositories</th>${READY_MEASURES.map(([, l]) => `<th class="num">${l}</th>`).join("")}</tr></thead>`
@@ -1485,7 +1503,9 @@ function reportDraft(r) {
   } else {
     const adv = f.advisories[r.vuln] || { message: "", cwes: [] };
     const manifest = MANIFEST.test(r.path);
-    title = `${r.package || "Dependency"} ${r.vuln} reached from \`${r.path}\``;
+    title = CONFIRMED.includes(r.reach) && !manifest
+      ? `${r.package || "Dependency"} ${r.vuln} reached from \`${r.path}\``
+      : `${r.package || "Dependency"} ${r.vuln} declared in \`${r.path}\``;
     summary = `${adv.message.split(". ")[0].replace(/\.$/, "")}. Semgrep Supply Chain's reachability verdict for this repository is "${r.reach}"${manifest ? ", at the place where the dependency is declared" : `, at the call in \`${r.path}\` line ${r.line}`}.`;
     component = [`- Vulnerable dependency: ${r.package || "see advisory"} (${r.vuln.startsWith("CVE") ? `https://nvd.nist.gov/vuln/detail/${r.vuln}` : `https://github.com/advisories/${r.vuln}`})`,
       `- Weakness: ${adv.cwes.length ? adv.cwes.join(", ") : "see advisory"}`,
@@ -1525,7 +1545,7 @@ function renderReport(r) {
     "I read the project's security policy and will use the channel it names.",
     "The report covers this one finding only."];
   document.getElementById("reportOut").innerHTML = `<div class="grid2">`
-    + `<div class="card"><h3 class="cardtitle">Draft report (Markdown)</h3><textarea id="reportText" rows="24" spellcheck="false">${reportDraft(r).replace(/</g, "&lt;")}</textarea>`
+    + `<div class="card"><h3 class="cardtitle">Draft report (Markdown)</h3><textarea id="reportText" rows="24" spellcheck="false">${reportDraft(r).replace(/&/g, "&amp;").replace(/</g, "&lt;")}</textarea>`
     + `<div class="controls"><button class="btn" id="reportCopy">Copy</button><span id="reportCopied" class="muted"></span></div></div>`
     + `<div class="card"><h3 class="cardtitle">Before sending</h3>${warnings.map((w) => `<p class="warn">${w}</p>`).join("")}`
     + `<ul class="checklist">${checks.map((c, i) => `<li><label><input type="checkbox" id="chk${i}"> ${c}</label></li>`).join("")}</ul>`
@@ -1564,19 +1584,19 @@ function ethicsTab() {
     "Projects can also keep reports of this kind away with the controls they already have: a security policy that names the accepted channel and format, disabling private reporting or issues, or a platform that screens reports before they reach the maintainers.",
   ]);
   const list = (xs) => `<ul class="checklist">${xs.map((x) => `<li>${x}</li>`).join("")}</ul>`;
-  document.getElementById("changesText").innerHTML = "<p><b>Changed during the campaign</b></p>" + list([
+  document.getElementById("changesText").innerHTML = "<p class=\"sub\">Changed during the campaign</p>" + list([
     "The channel is chosen from the project's security policy before anything is sent. The first version of the script did not read the policy, and a few public issues went to projects that ask for e-mail or an intermediary; those issues were closed with an apology.",
     "The private-report template was revised to open with a summary table and to say plainly that it shares informational results of a study, which can be disregarded entirely when nothing is reachable.",
     "Itemized details (location, query, and what an attacker would need to control) were sent whenever a maintainer asked for them.",
     "For a program that accepts only verified vulnerabilities, the report was reduced to a single, hand-verified finding.",
     "Opt-out requests are honored, and no further scan results are sent automatically.",
-  ]) + "<p><b>What we would do differently</b></p>" + list([
+  ]) + "<p class=\"sub\">What we would do differently</p>" + list([
     "Send a short first notice (what was analyzed and the totals) and the details only on request.",
     "Keep findings in tests, examples, documentation, and CI scripts apart from library code from the start.",
     "Verify reachability and the trust boundary of each finding before reporting it as a vulnerability.",
   ]);
   document.getElementById("downloads").innerHTML = `<ul class="checklist">${DOWNLOADS.map(([label, ...paths]) =>
-    `<li>${label}: ${paths.map((p) => `<a href="${p}">${p.split("/").pop() || p}</a>`).join(", ")}</li>`).join("")}</ul>`
+    `<li>${label}: ${paths.map((p) => p.endsWith("/") ? `<code>${p}</code> folder` : `<a href="${p}">${p.split("/").pop()}</a>`).join(", ")}</li>`).join("")}</ul>`
     + "<p class=\"note\">Paths are relative to this repository. The reproducibility package (<code>docker compose</code>) rebuilds the knowledge graph from these files and checks the expected counts.</p>";
   const cite = DATA.meta.citation;
   document.getElementById("citation").innerHTML = cite
@@ -1791,17 +1811,20 @@ function reach() {
 
 // Survival-style curve: share of confirmed-reachable findings whose CVE was public for at least x days.
 function exposureChart(ages) {
-  const n = ages.length, steps = [0, 30, 90, 180, 365, 540, 730, 1095, 1460, 1825, 2190, 2555, 2920, 3285];
+  const n = ages.length, max = ages[n - 1];
   const share = (x) => 100 * ages.filter((a) => a >= x).length / n;
+  // One point per distinct age: the curve steps down exactly where a finding's CVE age is passed.
+  const points = [{ x: 0, y: 100 }, ...[...new Set(ages)].map((a) => ({ x: a, y: share(a + 1) }))];
   const median = ages[Math.floor(n / 2)], c = palette();
   chart("exposureChart", {
     type: "line",
-    data: { labels: steps, datasets: [{ data: steps.map(share), borderColor: c[1], backgroundColor: c[1] + "33", fill: true, stepped: true, pointRadius: 2 }] },
+    data: { datasets: [{ data: points, borderColor: c[1], backgroundColor: c[1] + "33", fill: true, stepped: true, pointRadius: 0 }] },
     options: {
-      plugins: { legend: { display: false }, tooltip: { callbacks: {
-        title: (items) => `CVE public for ≥ ${fmt.format(items[0].label)} days`,
+      plugins: { legend: { display: false }, tooltip: { intersect: false, mode: "nearest", axis: "x", callbacks: {
+        title: (items) => `CVE public for more than ${fmt.format(items[0].parsed.x)} days`,
         label: (ctx) => `${ctx.parsed.y.toFixed(1)}% of findings (${Math.round(ctx.parsed.y * n / 100)} of ${n})` } } },
-      scales: { x: { title: { display: true, text: "Days the CVE had been public at collection" } },
+      scales: { x: { type: "linear", min: 0, max: Math.ceil(max / 365) * 365, ticks: { stepSize: 365, callback: (v) => `${v / 365}y` },
+                     title: { display: true, text: "Time the CVE had been public at collection (years)" } },
                 y: { min: 0, max: 100, title: { display: true, text: "% of findings" } } },
     },
   });

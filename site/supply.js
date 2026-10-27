@@ -97,7 +97,7 @@ function renderCascade() {
   const name = (r) => `<a href="#" data-lib="${r}">${r.split("/")[1]}</a>`;
   out.innerHTML = `<div class="kpis">`
     + `<div class="kpi"><b>${waves[0].length}</b><span>libraries ${shipped() ? "reach vulnerable code of" : "declare a vulnerable version of"} ${pkg} (wave 1)</span></div>`
-    + `<div class="kpi"><b>${seen.size - waves[0].length}</b><span>more corpus libraries depend on them (${waves.length > 2 ? `waves 2–${waves.length}` : "wave 2"})</span></div>`
+    + `<div class="kpi"><b>${seen.size - waves[0].length}</b><span>${waves.length > 1 ? `more corpus libraries depend on them (${waves.length > 2 ? `waves 2–${waves.length}` : "wave 2"})` : "other corpus libraries depend on them"}</span></div>`
     + `<div class="kpi"><b>${fmt.format(downloads)}</b><span>monthly PyPI downloads of all exposed libraries</span></div></div>`
     + waves.map((w, i) => `<p><b>Wave ${i + 1}</b> (${w.length})<br>${w.sort().map(name).join(", ")}</p>`).join("");
   out.querySelectorAll("[data-lib]").forEach((a) => a.addEventListener("click", (e) => {

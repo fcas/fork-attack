@@ -203,17 +203,20 @@ function reach() {
 
 // Survival-style curve: share of confirmed-reachable findings whose CVE was public for at least x days.
 function exposureChart(ages) {
-  const n = ages.length, steps = [0, 30, 90, 180, 365, 540, 730, 1095, 1460, 1825, 2190, 2555, 2920, 3285];
+  const n = ages.length, max = ages[n - 1];
   const share = (x) => 100 * ages.filter((a) => a >= x).length / n;
+  // One point per distinct age: the curve steps down exactly where a finding's CVE age is passed.
+  const points = [{ x: 0, y: 100 }, ...[...new Set(ages)].map((a) => ({ x: a, y: share(a + 1) }))];
   const median = ages[Math.floor(n / 2)], c = palette();
   chart("exposureChart", {
     type: "line",
-    data: { labels: steps, datasets: [{ data: steps.map(share), borderColor: c[1], backgroundColor: c[1] + "33", fill: true, stepped: true, pointRadius: 2 }] },
+    data: { datasets: [{ data: points, borderColor: c[1], backgroundColor: c[1] + "33", fill: true, stepped: true, pointRadius: 0 }] },
     options: {
-      plugins: { legend: { display: false }, tooltip: { callbacks: {
-        title: (items) => `CVE public for ≥ ${fmt.format(items[0].label)} days`,
+      plugins: { legend: { display: false }, tooltip: { intersect: false, mode: "nearest", axis: "x", callbacks: {
+        title: (items) => `CVE public for more than ${fmt.format(items[0].parsed.x)} days`,
         label: (ctx) => `${ctx.parsed.y.toFixed(1)}% of findings (${Math.round(ctx.parsed.y * n / 100)} of ${n})` } } },
-      scales: { x: { title: { display: true, text: "Days the CVE had been public at collection" } },
+      scales: { x: { type: "linear", min: 0, max: Math.ceil(max / 365) * 365, ticks: { stepSize: 365, callback: (v) => `${v / 365}y` },
+                     title: { display: true, text: "Time the CVE had been public at collection (years)" } },
                 y: { min: 0, max: 100, title: { display: true, text: "% of findings" } } },
     },
   });

@@ -9,17 +9,17 @@
     // Apply the saved theme before the first paint (Auto follows the system setting).
     try { const t = localStorage.getItem("theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}
   </script>
-  <link rel="stylesheet" href="site/style.css?v=2026-10-27">
+  <link rel="stylesheet" href="site/style.css?v=2026-10-27g">
   <script src="site/vendor/chart.umd.min.js" defer></script>
   <script src="site/vendor/d3.min.js" defer></script>
-  <script src="site/ckg.js?v=2026-10-27" defer></script>
-  <script src="site/supply.js?v=2026-10-27" defer></script>
-  <script src="site/responses.js?v=2026-10-27" defer></script>
-  <script src="site/assess.js?v=2026-10-27" defer></script>
-  <script src="site/scope.js?v=2026-10-27" defer></script>
-  <script src="site/readiness.js?v=2026-10-27" defer></script>
-  <script src="site/report.js?v=2026-10-27" defer></script>
-  <script src="site/app.js?v=2026-10-27" defer></script>
+  <script src="site/ckg.js?v=2026-10-27g" defer></script>
+  <script src="site/supply.js?v=2026-10-27g" defer></script>
+  <script src="site/responses.js?v=2026-10-27g" defer></script>
+  <script src="site/assess.js?v=2026-10-27g" defer></script>
+  <script src="site/scope.js?v=2026-10-27g" defer></script>
+  <script src="site/readiness.js?v=2026-10-27g" defer></script>
+  <script src="site/report.js?v=2026-10-27g" defer></script>
+  <script src="site/app.js?v=2026-10-27g" defer></script>
 </head>
 <body>
   <header class="top">
@@ -68,7 +68,7 @@
         <div class="grid2 funnels"><div id="funnelCode"></div><div id="funnelDeps"></div></div>
         <div id="funnelEnd" class="funnelend"></div>
         <p class="note">Bar lengths are on a logarithmic scale. Raw counts mix ecosystems and alert states; the filtered ones keep open Python findings whose file still exists (article, raw vs. filtered extraction table). Code location is inferred from the file path (<code>fork_attack/site.py</code>, <code>code_location</code>). In the knowledge graph, instances of the same Semgrep rule in the same commit form one finding. Reachability is Semgrep's verdict; most dependency findings received none, so the confirmed count is a lower bound.</p></div>
-      <figure class="card"><figcaption>Where the 9,062 CodeQL findings sit in the repositories, by severity</figcaption><canvas id="locationChart"></canvas></figure>
+      <figure class="card"><figcaption>Where the 9,062 CodeQL findings sit in the repositories, by severity</figcaption><div class="chartbox" id="locationBox"><canvas id="locationChart"></canvas></div></figure>
       <p class="note">All analyses come from the extraction of August 14–16, 2026; corpus metrics and open issues from <span id="corpusDate"></span>. Source data, queries, and the reproducibility package are in this repository.</p>
     </section>
 
