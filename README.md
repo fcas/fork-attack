@@ -4,6 +4,8 @@
 
 Code, data, and supplementary material for the study of 273 open-source Python AI libraries. The study forks every library, runs CodeQL, Dependabot, and Semgrep on the forks, integrates the findings with CWE, CVE, CPE, CAPEC, ATT&CK, CVSS, and EPSS in a cybersecurity knowledge graph (CKG), qualifies which dependency vulnerabilities are reachable, notifies the maintainers of the affected projects, and tests propositions derived from Complexity Theory, the TOE framework, and absorptive capacity.
 
+**Interactive site:** https://fcas.github.io/fork-attack/ (also available offline as the single file `explorer.html`).
+
 ### About the name
 
 The name is a provocation about the exposure of the software supply chain itself. Forking, the standard GitHub mechanism for working on a copy of a public repository, gives anyone the code of a library to analyze, and a weakness in a widely shared library reaches every project and organization that builds on it. The study's purpose is exclusively defensive: no exploitation, intrusion, or unauthorized access was attempted against any project, and the maintainers of 202 of the 216 projects with findings were notified through each project's own channels.
